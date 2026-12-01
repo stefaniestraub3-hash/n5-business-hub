@@ -430,6 +430,11 @@
     importCsvText: "",
     importStatusMsg: "",
     selectedPupilInspect: null,
+    inspectSection: "all",
+    inspectScoreFilter: "all",
+    inspectTextSize: "md",
+    inspectHighContrast: false,
+    inspectShowFeedback: true,
 
     // Synced DB collections
     classes: saved.classes,
@@ -2537,114 +2542,282 @@
           <strong>🏢 ${totalCsCount} case attempts</strong>
         </div>
 
-        ${inspectedPupil ? `
-          <!-- INDIVIDUAL PUPIL FULL RECORD (Exact Original Floot Pupil Inspector + Monthly Homework Table + Expandable Answers) -->
-          <div style="margin-bottom:24px;padding:20px;border-radius:14px;background:#f5f3ff;border:2px solid #7c3aed;box-shadow:0 6px 20px rgba(15,118,110,0.12);">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        ${inspectedPupil ? (() => {
+          const fmtDate = raw => {
+            if (!raw) return "—";
+            const d = new Date(raw);
+            if (Number.isNaN(d.getTime())) return String(raw);
+            return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+          };
+          const modeLabel = m => {
+            if (m === "drill") return "Command Drill";
+            if (m === "mock") return "70-Mark Mock";
+            if (m === "exam") return "Mini-Exam Sprint";
+            return "Practice";
+          };
+          const scoreBand = pct => (pct >= 70 ? "strong" : pct >= 50 ? "mid" : "low");
+          const curIdx = enrichedPupils.findIndex(p => p.userId === inspectedPupil.userId);
+          const prevPupil = curIdx > 0 ? enrichedPupils[curIdx - 1] : null;
+          const nextPupil = curIdx >= 0 && curIdx < enrichedPupils.length - 1 ? enrichedPupils[curIdx + 1] : null;
+
+          const hwCards = (inspectedPupil.pHw || []).map(h => {
+            const hwObj = DATA.homework.find(item => item.id === h.questionId);
+            const marksAvail = h.marksAvailable ?? hwObj?.marks ?? 1;
+            const marksEarned = h.marks ?? 0;
+            const pct = h.percentage ?? (marksAvail ? Math.round((marksEarned / marksAvail) * 100) : 0);
+            return {
+              section: "homework",
+              typeLabel: "Homework",
+              title: hwObj ? `Q${hwObj.number} · ${hwObj.month} (${hwObj.topic})` : (h.month ? `${h.month} · ${h.topic || h.questionId}` : h.questionId),
+              question: hwObj?.text || hwObj?.question || "",
+              commandWord: hwObj?.primaryCommand || "",
+              hintUsed: false,
+              answer: h.answer || "",
+              marks: marksEarned,
+              marksAvailable: marksAvail,
+              pct,
+              dateRaw: h.submittedAt || "",
+              dateLabel: fmtDate(h.submittedAt),
+              awardedPoints: Array.isArray(h.awardedPoints) ? h.awardedPoints : [],
+              feedback: h.feedback || "",
+              improvements: Array.isArray(h.improvements) ? h.improvements : [],
+              modelAnswer: hwObj?.solution || (Array.isArray(hwObj?.modelPoints) ? hwObj.modelPoints.map(pt => `• ${pt}`).join("\n") : "")
+            };
+          });
+
+          const practiceCards = (inspectedPupil.pAtt || []).map(a => {
+            const qObj = DATA.questions.find(q => q.id === a.questionId);
+            const marksAvail = a.marksAvailable ?? qObj?.marks ?? 1;
+            const marksEarned = a.marks ?? 0;
+            const pct = a.percentage ?? (marksAvail ? Math.round((marksEarned / marksAvail) * 100) : 0);
+            return {
+              section: "practice",
+              typeLabel: modeLabel(a.mode),
+              title: `${qObj?.topic || a.topic || "Topic"} — ${a.subtopic || qObj?.subtopic || a.questionId}`,
+              question: qObj?.text || a.questionId || "",
+              commandWord: a.primaryCommand || qObj?.primaryCommand || "",
+              hintUsed: Boolean(a.hintUsed),
+              answer: a.answer || "",
+              marks: marksEarned,
+              marksAvailable: marksAvail,
+              pct,
+              dateRaw: a.createdAt || "",
+              dateLabel: fmtDate(a.createdAt),
+              awardedPoints: Array.isArray(a.awardedPoints) ? a.awardedPoints : [],
+              feedback: a.feedback || "",
+              improvements: Array.isArray(a.improvements) ? a.improvements : [],
+              modelAnswer: qObj?.solution || (Array.isArray(qObj?.modelPoints) ? qObj.modelPoints.map(pt => `• ${pt}`).join("\n") : "")
+            };
+          });
+
+          const caseCards = (inspectedPupil.pCs || []).map(c => {
+            const csObj = DATA.caseStudies.find(item => item.id === c.caseId);
+            const csQ = csObj?.questions?.[c.questionIndex];
+            const marksAvail = c.marksAvailable ?? csQ?.marks ?? 1;
+            const marksEarned = c.marks ?? 0;
+            const pct = c.percentage ?? (marksAvail ? Math.round((marksEarned / marksAvail) * 100) : 0);
+            return {
+              section: "cases",
+              typeLabel: "Case Study",
+              title: `${csObj?.title || c.caseId} — Q${(c.questionIndex || 0) + 1}`,
+              question: csQ?.text || csQ?.q || "",
+              commandWord: csQ?.command || csQ?.primaryCommand || "",
+              hintUsed: false,
+              answer: c.answer || "",
+              marks: marksEarned,
+              marksAvailable: marksAvail,
+              pct,
+              dateRaw: c.createdAt || "",
+              dateLabel: fmtDate(c.createdAt),
+              awardedPoints: Array.isArray(c.awardedPoints) ? c.awardedPoints : [],
+              feedback: c.feedback || "",
+              improvements: Array.isArray(c.improvements) ? c.improvements : [],
+              modelAnswer: csQ?.solution || (Array.isArray(csQ?.points) ? csQ.points.map(pt => `• ${pt}`).join("\n") : "")
+            };
+          });
+
+          const allCards = [...hwCards, ...practiceCards, ...caseCards].sort(
+            (x, y) => new Date(y.dateRaw || 0) - new Date(x.dateRaw || 0)
+          );
+          const sectionCards = state.inspectSection === "homework"
+            ? hwCards
+            : state.inspectSection === "practice"
+              ? practiceCards
+              : state.inspectSection === "cases"
+                ? caseCards
+                : allCards;
+          const filteredCards = sectionCards.filter(card => {
+            if (state.inspectScoreFilter === "low") return card.pct < 50;
+            if (state.inspectScoreFilter === "mid") return card.pct >= 50 && card.pct < 70;
+            if (state.inspectScoreFilter === "strong") return card.pct >= 70;
+            return true;
+          });
+
+          const readerClasses = [
+            "pupil-inspector",
+            state.inspectTextSize === "lg" ? "reader-size-lg" : state.inspectTextSize === "xl" ? "reader-size-xl" : "",
+            state.inspectHighContrast ? "reader-high-contrast" : ""
+          ].filter(Boolean).join(" ");
+
+          return `
+          <section id="teacher-pupil-inspector" class="${readerClasses}" role="region" aria-label="Pupil Answer Reader for ${escapeHtml(inspectedPupil.name)}">
+            <div class="pupil-inspector-header">
               <div>
-                <span class="badge badge-primary" style="margin-bottom:4px;">INDIVIDUAL PUPIL RECORD &amp; SAVED ANSWERS</span>
-                <h3 style="margin:0;font-size:21px;color:#0f172a;">
-                  👤 ${escapeHtml(inspectedPupil.name)} — ${escapeHtml(inspectedPupil.className || inspectedPupil.classCode)} <span style="font-size:14px;font-weight:600;color:#7c3aed;">(Class Code: ${escapeHtml(inspectedPupil.classCode)})</span>
+                <span class="badge badge-primary" style="margin-bottom:6px;">ACCESSIBLE PUPIL ANSWER READER</span>
+                <h3 style="margin:0;font-size:1.35em;color:#0f172a;">
+                  👤 ${escapeHtml(inspectedPupil.name)}
+                  <span style="font-size:0.7em;font-weight:700;color:var(--primary);">· ${escapeHtml(inspectedPupil.className || inspectedPupil.classCode)} (${escapeHtml(inspectedPupil.classCode)})</span>
                 </h3>
-                <p style="margin:6px 0 0 0;font-size:14px;color:var(--text-secondary);">
-                  Practice average: <strong>${inspectedPupil.avg === null ? "—" : inspectedPupil.avg + "%"}</strong> ·
-                  Homework submitted: <strong>${inspectedPupil.pHw.length}/${totalHwQuestions}</strong> (${inspectedPupil.hwAvg === null ? "—" : inspectedPupil.hwAvg + "%"}) ·
-                  Case-study best: <strong>${inspectedPupil.caseBest === null ? "—" : inspectedPupil.caseBest + "%"}</strong> ·
-                  Priority area: <strong>${escapeHtml(inspectedPupil.weakSub)} (${escapeHtml(inspectedPupil.weakCmd)})</strong>.
-                  All saved answers are shown below.
-                </p>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-close-pupil-inspect" style="background:#fff;">
-                ✕ Close Pupil Record
-              </button>
+              <div class="pupil-inspector-nav no-print">
+                ${prevPupil ? `<button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(prevPupil.userId)}" style="background:#fff;" title="View previous pupil: ${escapeHtml(prevPupil.name)}">◀ ${escapeHtml(prevPupil.name)}</button>` : ""}
+                ${nextPupil ? `<button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(nextPupil.userId)}" style="background:#fff;" title="View next pupil: ${escapeHtml(nextPupil.name)}">${escapeHtml(nextPupil.name)} ▶</button>` : ""}
+                <button type="button" class="btn btn-soft btn-sm" id="btn-print-pupil-record">🖨️ Print</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-close-pupil-inspect" style="background:#fff;">✕ Close</button>
+              </div>
             </div>
 
-            <!-- 1. MONTHLY HOMEWORK RESULTS BY MONTH TABLE (Original Floot is() table) -->
-            <div style="background:#fff;padding:16px;border-radius:12px;border:1px solid #cbd5e1;margin-bottom:14px;">
-              <h4 style="margin:0 0 8px 0;font-size:16px;">📅 Monthly Homework Results (${escapeHtml(inspectedPupil.name)})</h4>
-              ${renderMonthlyHomeworkSummaryTable(inspectedPupil.pHw)}
-              <p style="margin:0 0 12px 0;font-size:12.5px;color:var(--text-muted);">
-                Every saved homework answer is listed below with the question, mark, feedback and suggested improvements.
-              </p>
+            <!-- 4 SCANNABLE SUMMARY TILES -->
+            <div class="inspector-stat-grid">
+              <div class="inspector-stat-tile">
+                <span class="inspector-stat-label">Practice &amp; Drills</span>
+                <span class="inspector-stat-val">${inspectedPupil.avg === null ? "No attempts" : `${inspectedPupil.avg}% (${inspectedPupil.pAtt.length})`}</span>
+              </div>
+              <div class="inspector-stat-tile">
+                <span class="inspector-stat-label">Homework</span>
+                <span class="inspector-stat-val">${inspectedPupil.pHw.length}/${totalHwQuestions}${inspectedPupil.hwAvg !== null ? ` · ${inspectedPupil.hwAvg}%` : ""}</span>
+              </div>
+              <div class="inspector-stat-tile">
+                <span class="inspector-stat-label">Case Studies</span>
+                <span class="inspector-stat-val">${inspectedPupil.caseBest === null ? "No attempts" : `Best ${inspectedPupil.caseBest}% (${inspectedPupil.pCs.length})`}</span>
+              </div>
+              <div class="inspector-stat-tile">
+                <span class="inspector-stat-label">Priority Focus Area</span>
+                <span class="inspector-stat-val" style="font-size:1em;">${escapeHtml(inspectedPupil.weakSub)} (${escapeHtml(inspectedPupil.weakCmd)})</span>
+              </div>
+            </div>
 
-              <h4 style="margin:0 0 8px 0;font-size:15px;">Locked Homework Submissions (${inspectedPupil.pHw.length})</h4>
-              ${inspectedPupil.pHw.length === 0 ? `
-                <p style="margin:0;font-size:13px;color:var(--text-muted);">No homework submissions recorded for ${escapeHtml(inspectedPupil.name)} yet.</p>
-              ` : `
-                <div style="display:grid;gap:8px;">
-                  ${inspectedPupil.pHw.map(h => {
-                    const hwObj = DATA.homework.find(item => item.id === h.questionId);
-                    const qTitle = hwObj ? `Q${hwObj.number} (${hwObj.month} · ${hwObj.topic})` : (h.month ? `${h.month} · ${h.topic || h.questionId}` : h.questionId);
-                    const qPrompt = hwObj?.text || hwObj?.question || "";
-                    return `
-                      <details open style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13.5px;">
-                        <summary style="font-weight:700;cursor:pointer;">
-                          ${escapeHtml(qTitle)} — <span class="badge ${(h.percentage || 0) >= 70 ? "badge-success" : (h.percentage || 0) >= 50 ? "badge-warning" : "badge-danger"}">${h.marks ?? 0}/${h.marksAvailable ?? hwObj?.marks ?? "—"} (${h.percentage ?? 0}%)</span> — <span style="font-weight:400;color:var(--text-muted);font-size:12px;">${escapeHtml(h.submittedAt || "—")}</span>
-                        </summary>
-                        ${qPrompt ? `<p style="margin:6px 0 4px 0;"><strong>Question:</strong> ${escapeHtml(qPrompt)}</p>` : ""}
-                        <p style="margin:6px 0;padding:8px 10px;background:#ffffff;border-left:3px solid #7c3aed;border-radius:6px;white-space:pre-wrap;"><strong>Saved pupil answer:</strong><br/>${escapeHtml(h.answer || "—")}</p>
-                        ${Array.isArray(h.awardedPoints) && h.awardedPoints.length > 0 ? `<p style="margin:4px 0;color:#15803d;"><strong>✓ Credited points:</strong> ${escapeHtml(h.awardedPoints.join(" · "))}</p>` : ""}
-                        ${h.feedback ? `<p style="margin:4px 0;color:#7c3aed;"><strong>Feedback:</strong> ${escapeHtml(h.feedback)}</p>` : ""}
-                        ${Array.isArray(h.improvements) && h.improvements.length > 0 ? `<p style="margin:4px 0;color:#b45309;background:#fffbeb;padding:6px 8px;border-radius:6px;border:1px solid #fde68a;"><strong>→ What to improve / Next steps:</strong> ${escapeHtml(h.improvements.join(" "))}</p>` : ""}
-                      </details>
-                    `;
-                  }).join("")}
+            <!-- ACCESSIBILITY & FILTER TOOLBAR -->
+            <div class="inspector-toolbar no-print" role="toolbar" aria-label="Reading and filtering controls">
+              <div class="inspector-toolbar-row">
+                <div class="inspector-pill-group" role="tablist" aria-label="Answer categories">
+                  <button type="button" class="inspector-pill ${state.inspectSection === "all" ? "active" : ""}" data-inspect-section="all" aria-pressed="${state.inspectSection === "all"}">📚 All (${allCards.length})</button>
+                  <button type="button" class="inspector-pill ${state.inspectSection === "homework" ? "active" : ""}" data-inspect-section="homework" aria-pressed="${state.inspectSection === "homework"}">📅 Homework (${hwCards.length})</button>
+                  <button type="button" class="inspector-pill ${state.inspectSection === "practice" ? "active" : ""}" data-inspect-section="practice" aria-pressed="${state.inspectSection === "practice"}">📝 Practice &amp; Drills (${practiceCards.length})</button>
+                  <button type="button" class="inspector-pill ${state.inspectSection === "cases" ? "active" : ""}" data-inspect-section="cases" aria-pressed="${state.inspectSection === "cases"}">🏢 Case Studies (${caseCards.length})</button>
                 </div>
-              `}
+                <div class="inspector-pill-group" aria-label="Reading accessibility controls">
+                  <span style="font-size:12px;font-weight:700;color:#475569;margin-right:2px;">Text:</span>
+                  <button type="button" class="inspector-pill ${state.inspectTextSize === "md" ? "active" : ""}" data-inspect-size="md" aria-label="Standard text size" aria-pressed="${state.inspectTextSize === "md"}">A</button>
+                  <button type="button" class="inspector-pill ${state.inspectTextSize === "lg" ? "active" : ""}" data-inspect-size="lg" aria-label="Large text size" aria-pressed="${state.inspectTextSize === "lg"}">A+</button>
+                  <button type="button" class="inspector-pill ${state.inspectTextSize === "xl" ? "active" : ""}" data-inspect-size="xl" aria-label="Extra large text size" aria-pressed="${state.inspectTextSize === "xl"}">A++</button>
+                  <button type="button" class="inspector-pill ${state.inspectHighContrast ? "active" : ""}" id="btn-inspect-contrast" aria-pressed="${state.inspectHighContrast}">🌓 High Contrast</button>
+                  <button type="button" class="inspector-pill ${state.inspectShowFeedback ? "active" : ""}" id="btn-inspect-feedback-toggle" aria-pressed="${state.inspectShowFeedback}">${state.inspectShowFeedback ? "💬 Marking Shown" : "💬 Show Marking"}</button>
+                </div>
+              </div>
+              <div class="inspector-toolbar-row">
+                <div class="inspector-pill-group" aria-label="Filter by score band">
+                  <span style="font-size:12px;font-weight:700;color:#475569;margin-right:2px;">Score:</span>
+                  <button type="button" class="inspector-pill ${state.inspectScoreFilter === "all" ? "active" : ""}" data-inspect-score="all" aria-pressed="${state.inspectScoreFilter === "all"}">All scores</button>
+                  <button type="button" class="inspector-pill ${state.inspectScoreFilter === "low" ? "active" : ""}" data-inspect-score="low" aria-pressed="${state.inspectScoreFilter === "low"}">🔴 Needs support (&lt;50%)</button>
+                  <button type="button" class="inspector-pill ${state.inspectScoreFilter === "mid" ? "active" : ""}" data-inspect-score="mid" aria-pressed="${state.inspectScoreFilter === "mid"}">🟡 Developing (50–69%)</button>
+                  <button type="button" class="inspector-pill ${state.inspectScoreFilter === "strong" ? "active" : ""}" data-inspect-score="strong" aria-pressed="${state.inspectScoreFilter === "strong"}">🟢 Strong (70%+)</button>
+                </div>
+                <span style="font-size:13px;font-weight:700;color:#475569;">Showing ${filteredCards.length} of ${sectionCards.length} ${sectionCards.length === 1 ? "answer" : "answers"}</span>
+              </div>
             </div>
 
-            <!-- 2. PRACTICE & COMMAND DRILL ANSWERS -->
-            <div style="background:#fff;padding:16px;border-radius:12px;border:1px solid #cbd5e1;margin-bottom:14px;">
-              <h4 style="margin:0 0 10px 0;font-size:16px;">📝 Practice &amp; Command Drill Answers (${inspectedPupil.pAtt.length})</h4>
-              ${inspectedPupil.pAtt.length === 0 ? `
-                <p style="margin:0;font-size:13px;color:var(--text-muted);">No practice attempts recorded for ${escapeHtml(inspectedPupil.name)} yet.</p>
-              ` : `
-                <div style="display:grid;gap:8px;max-height:420px;overflow-y:auto;">
-                  ${inspectedPupil.pAtt.map(a => {
-                    const qObj = DATA.questions.find(q => q.id === a.questionId);
-                    return `
-                      <details open style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13.5px;">
-                        <summary style="font-weight:700;cursor:pointer;">
-                          ${escapeHtml(qObj?.topic || a.topic || "Topic")} / ${escapeHtml(a.subtopic || qObj?.subtopic || a.questionId)} — <span class="badge ${(a.percentage || 0) >= 70 ? "badge-success" : (a.percentage || 0) >= 50 ? "badge-warning" : "badge-danger"}">${a.marks}/${a.marksAvailable} (${a.percentage}%)</span> — <span style="font-weight:400;color:var(--text-muted);font-size:12px;">${escapeHtml(a.createdAt || "—")}</span>
-                        </summary>
-                        <p style="margin:6px 0 4px 0;"><strong>Question:</strong> ${escapeHtml(qObj?.text || a.questionId)}</p>
-                        <p style="margin:4px 0;"><strong>Command word:</strong> <span class="badge badge-primary">${escapeHtml((a.primaryCommand || qObj?.primaryCommand || "describe").toUpperCase())}</span> · <strong>Hint used:</strong> ${a.hintUsed ? "Yes" : "No"}</p>
-                        <p style="margin:6px 0;padding:8px 10px;background:#ffffff;border-left:3px solid #7c3aed;border-radius:6px;white-space:pre-wrap;"><strong>Saved pupil answer:</strong><br/>${escapeHtml(a.answer || "")}</p>
-                        ${Array.isArray(a.awardedPoints) && a.awardedPoints.length > 0 ? `<p style="margin:4px 0;color:#15803d;"><strong>✓ Credited points:</strong> ${escapeHtml(a.awardedPoints.join(" · "))}</p>` : ""}
-                        ${a.feedback ? `<p style="margin:4px 0;color:#7c3aed;"><strong>Feedback:</strong> ${escapeHtml(a.feedback)}</p>` : ""}
-                        ${a.improvements?.length ? `<p style="margin:4px 0;color:#b45309;background:#fffbeb;padding:6px 8px;border-radius:6px;border:1px solid #fde68a;"><strong>→ What to improve / Next steps:</strong> ${escapeHtml(a.improvements.join(" "))}</p>` : ""}
-                      </details>
-                    `;
-                  }).join("")}
+            ${(state.inspectSection === "all" || state.inspectSection === "homework") ? `
+              <details ${state.inspectSection === "homework" ? "open" : ""} style="background:#fff;padding:14px 16px;border-radius:12px;border:1.5px solid #cbd5e1;margin-bottom:14px;">
+                <summary style="font-weight:800;cursor:pointer;font-size:1em;">📅 Monthly Homework Summary Table (${inspectedPupil.pHw.length}/${totalHwQuestions} submitted)</summary>
+                <div style="margin-top:10px;">
+                  ${renderMonthlyHomeworkSummaryTable(inspectedPupil.pHw)}
                 </div>
-              `}
-            </div>
+              </details>
+            ` : ""}
 
-            <!-- 3. CASE-STUDY RETRIES -->
-            <div style="background:#fff;padding:16px;border-radius:12px;border:1px solid #cbd5e1;">
-              <h4 style="margin:0 0 8px 0;font-size:16px;">🏢 Case-Study Retries (${inspectedPupil.pCs.length})</h4>
-              ${inspectedPupil.pCs.length === 0 ? `
-                <p style="margin:0;font-size:13px;color:var(--text-muted);">No case-study attempts recorded for ${escapeHtml(inspectedPupil.name)} yet.</p>
-              ` : `
-                <div style="display:grid;gap:8px;">
-                  ${inspectedPupil.pCs.map(c => {
-                    const csObj = DATA.caseStudies.find(item => item.id === c.caseId);
-                    const csQ = csObj?.questions?.[c.questionIndex];
-                    return `
-                      <details open style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13.5px;">
-                        <summary style="font-weight:700;cursor:pointer;">
-                          ${escapeHtml(csObj?.title || c.caseId)} Q${(c.questionIndex || 0) + 1} — ${c.marks}/${c.marksAvailable} — ${escapeHtml(c.createdAt || "—")}
-                        </summary>
-                        ${csQ ? `<p style="margin:6px 0 4px 0;"><strong>Question:</strong> ${escapeHtml(csQ.text || csQ.q || "")}</p>` : ""}
-                        <p style="margin:4px 0;white-space:pre-wrap;"><strong>Saved answer:</strong> ${escapeHtml(c.answer || "")}</p>
-                      </details>
-                    `;
-                  }).join("")}
-                </div>
-              `}
-            </div>
-          </div>
-        ` : ""}
+            ${filteredCards.length === 0 ? `
+              <div style="background:#fff;padding:24px;border-radius:12px;border:1.5px dashed #cbd5e1;text-align:center;color:#475569;">
+                <strong>No saved answers match this filter yet.</strong><br/>
+                <span style="font-size:0.9em;">Try switching the category tab or score filter above.</span>
+              </div>
+            ` : `
+              <div class="answer-reader-list">
+                ${filteredCards.map(card => {
+                  const band = scoreBand(card.pct);
+                  const speakPayload = `${inspectedPupil.name}. ${card.typeLabel}. ${card.question ? "Question: " + card.question + ". " : ""}Pupil answer: ${card.answer || "No answer written"}. Score: ${card.marks} out of ${card.marksAvailable}, ${card.pct} percent.`;
+                  return `
+                    <article class="answer-reader-card score-${band}">
+                      <div class="answer-card-top">
+                        <div>
+                          <div class="answer-card-meta">
+                            <span class="badge badge-primary">${escapeHtml(card.typeLabel.toUpperCase())}</span>
+                            ${card.commandWord ? `<span class="badge" style="font-weight:800;">${escapeHtml(card.commandWord.toUpperCase())}</span>` : ""}
+                            ${card.hintUsed ? `<span class="badge badge-warning">💡 Hint used</span>` : ""}
+                            <span style="font-size:0.82em;color:#475569;font-weight:600;">🕒 ${escapeHtml(card.dateLabel)}</span>
+                          </div>
+                          <h4 style="margin:6px 0 0 0;font-size:1.05em;color:#0f172a;">${escapeHtml(card.title)}</h4>
+                        </div>
+                        <span class="answer-mark-pill ${band}">
+                          ${card.marks} / ${card.marksAvailable} ${card.marksAvailable === 1 ? "mark" : "marks"} · ${card.pct}%
+                        </span>
+                      </div>
+
+                      ${card.question ? `
+                        <div class="answer-question-box">
+                          <span class="answer-section-kicker">Question</span>
+                          <div>${escapeHtml(card.question)}</div>
+                        </div>
+                      ` : ""}
+
+                      <div class="answer-quote-box">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                          <span class="answer-section-kicker" style="margin:0;color:var(--primary);">Pupil&rsquo;s Written Answer</span>
+                          <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(speakPayload)}" style="padding:3px 10px;font-size:12.5px;">🔊 Read Aloud</button>
+                        </div>
+                        ${card.answer && card.answer.trim()
+                          ? `<div>${escapeHtml(card.answer)}</div>`
+                          : `<div style="color:#64748b;font-style:italic;">No written answer recorded.</div>`}
+                      </div>
+
+                      ${state.inspectShowFeedback ? `
+                        <div class="answer-feedback-grid">
+                          ${card.awardedPoints.length > 0 ? `
+                            <div class="answer-points-box">
+                              <span class="answer-section-kicker" style="color:#15803d;">✓ Marks Awarded</span>
+                              <ul>
+                                ${card.awardedPoints.map(pt => `<li>${escapeHtml(pt)}</li>`).join("")}
+                              </ul>
+                            </div>
+                          ` : ""}
+                          ${card.feedback ? `
+                            <div style="padding:10px 14px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;">
+                              <span class="answer-section-kicker">Auto-Marker Feedback</span>
+                              <div>${escapeHtml(card.feedback)}</div>
+                            </div>
+                          ` : ""}
+                          ${card.improvements.length > 0 ? `
+                            <div class="answer-improve-box">
+                              <span class="answer-section-kicker" style="color:#92400e;">→ Next Steps / What to Improve</span>
+                              <div>${escapeHtml(card.improvements.join(" "))}</div>
+                            </div>
+                          ` : ""}
+                          ${card.modelAnswer ? `
+                            <details class="answer-model-details">
+                              <summary>📖 Compare with SQA Marking Scheme / Model Answer</summary>
+                              <div style="margin-top:8px;white-space:pre-wrap;color:#1e293b;">${escapeHtml(card.modelAnswer)}</div>
+                            </details>
+                          ` : ""}
+                        </div>
+                      ` : ""}
+                    </article>
+                  `;
+                }).join("")}
+              </div>
+            `}
+          </section>
+          `;
+        })() : ""}
 
         <!-- PUPIL ROSTER TABLE (Exact 6 Original Columns + Action Button) -->
         <div class="data-table-wrap" style="margin-bottom:24px;">
@@ -4937,6 +5110,9 @@
       const val = e.target.value;
       state.selectedPupilInspect = val === "ALL" ? null : val;
       render();
+      if (state.selectedPupilInspect) {
+        document.getElementById("teacher-pupil-inspector")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     });
 
     document.getElementById("teacher-pupil-search")?.addEventListener("input", e => {
@@ -4952,13 +5128,52 @@
     document.querySelectorAll("[data-inspect-pupil]").forEach(btn => {
       btn.addEventListener("click", () => {
         const uid = btn.getAttribute("data-inspect-pupil");
-        state.selectedPupilInspect = state.selectedPupilInspect === uid ? null : uid;
+        const isNavBtn = Boolean(btn.closest?.("#teacher-pupil-inspector"));
+        state.selectedPupilInspect = (!isNavBtn && state.selectedPupilInspect === uid) ? null : uid;
         render();
+        if (state.selectedPupilInspect) {
+          document.getElementById("teacher-pupil-inspector")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       });
     });
 
     document.getElementById("btn-close-pupil-inspect")?.addEventListener("click", () => {
       state.selectedPupilInspect = null;
+      render();
+    });
+
+    document.getElementById("btn-print-pupil-record")?.addEventListener("click", () => {
+      try { window.print(); } catch {}
+    });
+
+    document.querySelectorAll("[data-inspect-section]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.inspectSection = btn.getAttribute("data-inspect-section") || "all";
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-inspect-score]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.inspectScoreFilter = btn.getAttribute("data-inspect-score") || "all";
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-inspect-size]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.inspectTextSize = btn.getAttribute("data-inspect-size") || "md";
+        render();
+      });
+    });
+
+    document.getElementById("btn-inspect-contrast")?.addEventListener("click", () => {
+      state.inspectHighContrast = !state.inspectHighContrast;
+      render();
+    });
+
+    document.getElementById("btn-inspect-feedback-toggle")?.addEventListener("click", () => {
+      state.inspectShowFeedback = !state.inspectShowFeedback;
       render();
     });
 
