@@ -1509,9 +1509,12 @@
                   </div>
                 ` : ""}
 
-                <h3 style="font-size:17.5px;margin:8px 0 12px 0;line-height:1.45;">
-                  ${escapeHtml(currentQ.text)}
-                </h3>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0 12px 0;">
+                  <h3 style="font-size:17.5px;margin:0;line-height:1.45;flex:1;">
+                    ${escapeHtml(currentQ.text)}
+                  </h3>
+                  <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${currentQ.text} (${currentQ.marks} ${currentQ.marks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" aria-label="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
+                </div>
 
                 <label for="drill-answer-box" style="font-weight:600;font-size:13.5px;display:block;margin-bottom:6px;">
                   Your answer (aim for ${currentQ.marks} distinct ${currentQ.marks === 1 ? "point" : "points"}):
@@ -1864,7 +1867,10 @@
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
                     <span style="font-size:12.5px;color:var(--text-muted);">Click anywhere on card to flip</span>
-                    <div style="display:flex;gap:8px;">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-outline btn-sm no-print" id="btn-lesson-fc-read" data-read-text="${escapeHtml(state.flashcardFlipped ? activeCard.definition : activeCard.term)}" title="Read flashcard aloud">
+                        🔊 Read Aloud
+                      </button>
                       <button type="button" class="btn btn-outline btn-sm" id="btn-card-need-revise">
                         Flag "Need to revise"
                       </button>
@@ -1888,7 +1894,10 @@
                     const tRev = state.lessonTaskRevealed[tKey];
                     return `
                       <div class="side-card" style="background:#f8fafc;">
-                        <strong style="font-size:13.5px;color:#7c3aed;">Task ${idx + 1}: ${escapeHtml(t.prompt)}</strong>
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                          <strong style="font-size:13.5px;color:#7c3aed;flex:1;">Task ${idx + 1}: ${escapeHtml(t.prompt)}</strong>
+                          <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Task ${idx + 1}. ${t.prompt}`)}" title="Read task aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
+                        </div>
                         <textarea rows="2" data-lesson-task-input="${escapeHtml(tKey)}" placeholder="Write your answer first…" style="margin-top:6px;">${escapeHtml(tAns)}</textarea>
                         <div style="margin-top:6px;">
                           <button type="button" class="btn btn-outline btn-sm" data-check-lesson-task="${escapeHtml(tKey)}">
@@ -2038,7 +2047,7 @@
               </div>
             ` : ""}
 
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0 12px 0;"><h3 style="font-size:18px;margin:0;flex:1;">${escapeHtml(currentQ.text)}</h3><button type="button" class="btn btn-outline btn-sm" data-read-text="${escapeHtml(currentQ.text)}" title="Read question aloud">🔊 Read</button></div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0 12px 0;"><h3 style="font-size:18px;margin:0;flex:1;">${escapeHtml(currentQ.text)}</h3><button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${currentQ.text} (${currentQ.marks} ${currentQ.marks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" aria-label="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button></div>
 
             <textarea
               id="prac-answer-box"
@@ -2127,8 +2136,13 @@
         </div>
 
         <div class="side-card" style="margin-bottom:16px;background:var(--surface-tint);border-color:#bfdbfe;">
-          <span class="badge badge-primary">${escapeHtml(activeCase.focus)}</span>
-          <h3 style="margin:8px 0 6px 0;">${escapeHtml(activeCase.title)}</h3>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+            <div>
+              <span class="badge badge-primary">${escapeHtml(activeCase.focus)}</span>
+              <h3 style="margin:8px 0 6px 0;">${escapeHtml(activeCase.title)}</h3>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${activeCase.title}. ${activeCase.scenario}`)}" title="Read case study scenario aloud" style="white-space:nowrap;">🔊 Read Scenario Aloud</button>
+          </div>
           <p style="margin:0;font-size:14.5px;line-height:1.6;">${escapeHtml(activeCase.scenario)}</p>
         </div>
 
@@ -2141,9 +2155,12 @@
             const myCaseAttempts = state.caseAttempts.filter(c => c.caseId === activeCase.id && c.questionIndex === idx && (c.userId === state.user?.userId || c.userName?.toLowerCase() === state.user?.name?.toLowerCase()));
             return `
               <div class="question-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
-                  <strong style="font-size:16px;">${idx + 1}. ${escapeHtml(qText)}</strong>
-                  <span class="badge badge-primary">${q.marks} marks</span>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:16px;flex:1;">${idx + 1}. ${escapeHtml(qText)}</strong>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="badge badge-primary">${q.marks} ${q.marks === 1 ? "mark" : "marks"}</span>
+                    <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${idx + 1}. ${qText} (${q.marks} ${q.marks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
+                  </div>
                 </div>
                 ${q.hint ? `
                   <div style="margin-bottom:8px;">
@@ -2259,7 +2276,10 @@
                   </div>
                   ${existingSub ? `<span class="badge badge-success">✓ Submitted — Answer Locked (${existingSub.marks}/${hw.marks})</span>` : ""}
                 </div>
-                <h4 style="margin:8px 0;font-size:16.5px;">${escapeHtml(qText)}</h4>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0;">
+                  <h4 style="margin:0;font-size:16.5px;flex:1;">${escapeHtml(qText)}</h4>
+                  <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${hw.number}. ${qText} (${hw.marks} ${hw.marks === 1 ? "mark" : "marks"}).${hw.context ? " Case study extract: " + hw.context : ""}`)}" title="Read homework question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
+                </div>
                 ${hw.context ? `
                   <div class="side-card" style="margin-bottom:10px;background:var(--surface-tint);border-color:#bfdbfe;font-size:13.5px;">
                     <strong>Case study extract:</strong>
@@ -3079,22 +3099,49 @@
     `;
   }
 
-  function speakText(text) {
+  let activeReadBtn = null;
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    state.speakingText = "";
+    if (activeReadBtn) {
+      if (activeReadBtn.dataset && activeReadBtn.dataset.origLabel) {
+        activeReadBtn.textContent = activeReadBtn.dataset.origLabel;
+      }
+      activeReadBtn.setAttribute?.("aria-pressed", "false");
+      activeReadBtn = null;
+    }
+  }
+
+  function speakText(text, btn = null) {
     if (!("speechSynthesis" in window)) {
       alert("Read-aloud is not supported on this browser.");
       return;
     }
-    if (window.speechSynthesis.speaking && state.speakingText === text) {
-      window.speechSynthesis.cancel();
-      state.speakingText = "";
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
+    const cleanText = String(text || "").trim();
+    if (!cleanText) return;
+    const isSame = window.speechSynthesis.speaking && state.speakingText === cleanText && (!btn || activeReadBtn === btn);
+    stopSpeaking();
+    if (isSame) return;
+    const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = "en-GB";
     utter.rate = 0.96;
-    state.speakingText = text;
-    utter.onend = () => { state.speakingText = ""; };
+    state.speakingText = cleanText;
+    if (btn) {
+      if (btn.dataset && !btn.dataset.origLabel) {
+        btn.dataset.origLabel = btn.textContent;
+      }
+      btn.textContent = "⏹ Stop";
+      btn.setAttribute?.("aria-pressed", "true");
+      activeReadBtn = btn;
+    }
+    utter.onend = () => {
+      if (state.speakingText === cleanText) stopSpeaking();
+    };
+    utter.onerror = () => {
+      if (state.speakingText === cleanText) stopSpeaking();
+    };
     window.speechSynthesis.speak(utter);
   }
 
@@ -3177,7 +3224,7 @@
                     <span class="badge">${q.marks} ${q.marks === 1 ? "mark" : "marks"}</span>
                     <span class="badge">${escapeHtml(q.topic)}</span>
                   </div>
-                  <button type="button" class="btn btn-outline btn-sm" data-read-text="${escapeHtml(q.text)}">🔊 Read Aloud</button>
+                  <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${idx + 1}. ${q.text} (${q.marks} ${q.marks === 1 ? "mark" : "marks"})`)}">🔊 Read Aloud</button>
                 </div>
                 <h4 style="margin:6px 0 10px 0;font-size:16px;">${escapeHtml(q.text)}</h4>
                 <textarea rows="4" data-exam-input="${escapeHtml(q.id)}" placeholder="Type your SQA exam answer here...">${escapeHtml(ans)}</textarea>
@@ -3251,6 +3298,7 @@
 
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
             <button type="button" class="btn btn-outline btn-sm" id="btn-fc-prev">← Previous</button>
+            <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(state.flashcardFlipped ? `${card.term}. ${card.meaning}` : card.term)}" title="Read flashcard aloud">🔊 Read Aloud</button>
             <button type="button" class="btn btn-outline btn-sm" id="btn-fc-revise" style="border-color:#f59e0b;color:#b45309;font-weight:700;">🔁 Revise Again</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-fc-gotit" style="background:#16a34a;border-color:#16a34a;">✅ Got It! (+5 XP)</button>
             <button type="button" class="btn btn-outline btn-sm" id="btn-fc-next">Next →</button>
@@ -3584,16 +3632,26 @@
 
         ${caseObj ? `
           <div style="padding:16px;border-radius:12px;background:#f5f3ff;border:1.5px solid #c4b5fd;margin-bottom:16px;">
-            <p class="kicker" style="margin-bottom:4px;">SECTION 1 · CASE STUDY STIMULUS</p>
-            <h3 style="margin:0 0 8px 0;">${escapeHtml(caseObj.title)}</h3>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+              <div>
+                <p class="kicker" style="margin-bottom:4px;">SECTION 1 · CASE STUDY STIMULUS</p>
+                <h3 style="margin:0;">${escapeHtml(caseObj.title)}</h3>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${caseObj.title}. ${caseObj.scenario || caseObj.stimulus || ""}`)}" title="Read case study aloud" style="white-space:nowrap;">🔊 Read Case Study Aloud</button>
+            </div>
             <p style="margin:0 0 12px 0;font-size:13.5px;white-space:pre-line;">${escapeHtml(caseObj.scenario || caseObj.stimulus || "")}</p>
             ${sec1Questions.map((q, idx) => {
               const qKey = "s1-" + idx;
               const res = state.mockResults?.details?.[qKey];
               const qText = q.text || q.question || q.prompt || "";
+              const qMarks = q.marks || 2;
+              const partLetter = String.fromCharCode(97 + idx);
               return `
                 <div style="padding:12px;background:#fff;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;">
-                  <div style="font-weight:700;font-size:14px;margin-bottom:6px;">1(${String.fromCharCode(97 + idx)}) ${escapeHtml(qText)} <span class="badge badge-primary">${q.marks || 2} marks</span></div>
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <div style="font-weight:700;font-size:14px;flex:1;">1(${partLetter}) ${escapeHtml(qText)} <span class="badge badge-primary">${qMarks} ${qMarks === 1 ? "mark" : "marks"}</span></div>
+                    <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question 1 ${partLetter}. ${qText} (${qMarks} ${qMarks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
+                  </div>
                   <textarea rows="3" data-mock-q="${qKey}" onpaste="return false;" placeholder="Type your SQA answer here..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;">${escapeHtml(state.mockAnswers[qKey] || "")}</textarea>
                   ${res ? `<div style="margin-top:6px;font-size:13px;font-weight:700;color:${res.marks === res.marksAvailable ? "#15803d" : "#b45309"};">Marked: ${res.marks} / ${res.marksAvailable} marks</div>` : ""}
                 </div>
@@ -3611,9 +3669,14 @@
                 const qKey = `s2-${sIdx}-${qIdx}`;
                 const res = state.mockResults?.details?.[qKey];
                 const qText = q.question || q.prompt || q.text || "";
+                const qMarks = q.marks || 2;
+                const partLetter = String.fromCharCode(97 + qIdx);
                 return `
                   <div style="margin-bottom:12px;">
-                    <div style="font-weight:700;font-size:14px;margin-bottom:6px;">${sIdx + 2}(${String.fromCharCode(97 + qIdx)}) ${escapeHtml(qText)} <span class="badge badge-primary">${q.marks || 2} marks</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                      <div style="font-weight:700;font-size:14px;flex:1;">${sIdx + 2}(${partLetter}) ${escapeHtml(qText)} <span class="badge badge-primary">${qMarks} ${qMarks === 1 ? "mark" : "marks"}</span></div>
+                      <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${sIdx + 2} ${partLetter}. ${qText} (${qMarks} ${qMarks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
+                    </div>
                     <textarea rows="3" data-mock-q="${qKey}" onpaste="return false;" placeholder="Type your SQA answer here..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;">${escapeHtml(state.mockAnswers[qKey] || "")}</textarea>
                     ${res ? `<div style="margin-top:6px;font-size:13px;font-weight:700;color:${res.marks === res.marksAvailable ? "#15803d" : "#b45309"};">Marked: ${res.marks} / ${res.marksAvailable} marks</div>` : ""}
                   </div>
@@ -4295,6 +4358,7 @@
     // Main Tabs
     document.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
+        stopSpeaking();
         state.activeTab = btn.getAttribute("data-tab");
         render();
         if (!isVideoActiveOnPage() && Date.now() - lastSyncTimestamp > 5000) {
@@ -4357,8 +4421,9 @@
 
     // READ ALOUD, TIMED MINI-EXAM & PRINT REPORT EVENTS
     document.querySelectorAll("[data-read-text]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        speakText(btn.getAttribute("data-read-text") || "");
+      btn.addEventListener("click", e => {
+        e.stopPropagation?.();
+        speakText(btn.getAttribute("data-read-text") || "", btn);
       });
     });
 
@@ -4689,10 +4754,12 @@
       const badgeEl = document.getElementById("lesson-fc-revise-badge");
       const kickerEl = document.getElementById("lesson-fc-kicker");
       const textEl = document.getElementById("lesson-fc-text");
+      const readBtn = document.getElementById("btn-lesson-fc-read");
       if (headingEl) headingEl.textContent = `Interactive Key-Term Flashcards (${safeIdx + 1} of ${defs.length})`;
       if (badgeEl) badgeEl.textContent = `${state.reviseTerms.length} flagged for revision`;
       if (kickerEl) kickerEl.textContent = state.flashcardFlipped ? "SQA DEFINITION (CLICK CARD TO FLIP)" : "KEY TERM (CLICK CARD TO REVEAL DEFINITION)";
       if (textEl) textEl.textContent = state.flashcardFlipped ? card.definition : card.term;
+      if (readBtn) readBtn.setAttribute("data-read-text", state.flashcardFlipped ? `${card.term}. ${card.definition}` : card.term);
     };
 
     document.getElementById("flashcard-flip-box")?.addEventListener("click", e => {
