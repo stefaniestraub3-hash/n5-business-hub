@@ -773,13 +773,17 @@
     state.progressUpdatedAt = Date.now();
   }
 
-  async function syncPupilProgressToCloud() {
+  let hasSyncedCloudProgress = false;
+
+  async function syncPupilProgressToCloud(force = false) {
     if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
-    const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
+    if (!force && !hasSyncedCloudProgress) return;
+    const uid = state.user.userId || ("pupil-" + String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, "-"));
     const updatedAt = state.progressUpdatedAt || Date.now();
     state.progressUpdatedAt = updatedAt;
     await cloudPut("pupilProgress/" + safeFirebaseKey(uid), {
       userId: uid,
+      userName: state.user.name,
       masteredTerms: state.masteredTerms || [],
       reviseTerms: state.reviseTerms || [],
       assignmentChecklist: state.assignmentChecklist || {},
@@ -788,9 +792,10 @@
     });
   }
 
-  async function syncCurrentPupilToCloud() {
+  async function syncCurrentPupilToCloud(cloudDb = null) {
     if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
-    const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
+    const uid = state.user.userId || ("pupil-" + String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, "-"));
+    const normMyName = String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, " ");
     const pupilRec = {
       userId: uid,
       name: state.user.name,
@@ -798,25 +803,38 @@
       className: state.user.className || state.user.classCode || "",
       lastActiveAt: new Date().toISOString()
     };
-    await cloudPut("pupils/" + safeFirebaseKey(uid), pupilRec);
-    const matchMe = x => x && (x.userId === uid || x.userName?.toLowerCase() === state.user.name?.toLowerCase());
-    // Also push any recent local attempts, case studies & homework so app & website stay linked
-    const myAtts = (state.attempts || []).filter(matchMe).slice(0, 40);
-    for (const att of myAtts) {
-      if (att && att.id) await cloudPut("attempts/" + safeFirebaseKey(att.id), att);
-    }
-    const myCases = (state.caseAttempts || []).filter(matchMe).slice(0, 30);
-    for (const cs of myCases) {
-      if (cs && cs.id) await cloudPut("caseAttempts/" + safeFirebaseKey(cs.id), cs);
-    }
-    const myHw = (state.homeworkSubmissions || []).filter(matchMe).slice(0, 30);
-    for (const hw of myHw) {
-      if (hw && hw.id) await cloudPut("homeworkSubmissions/" + safeFirebaseKey(hw.id), hw);
-    }
+    const uploads = [cloudPut("pupils/" + safeFirebaseKey(uid), pupilRec)];
+    const matchMe = x => x && (x.userId === uid || String(x.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normMyName);
+    const cloudAttempts = cloudDb?.attempts || {};
+    const cloudCases = cloudDb?.caseAttempts || {};
+    const cloudHw = cloudDb?.homeworkSubmissions || {};
+    // Push any local attempts, case studies & homework not yet in Firebase so desktop & mobile stay 100% linked
+    (state.attempts || [])
+      .filter(att => att && att.id && matchMe(att) && !cloudAttempts[safeFirebaseKey(att.id)])
+      .forEach(att => uploads.push(cloudPut("attempts/" + safeFirebaseKey(att.id), att)));
+    (state.caseAttempts || [])
+      .filter(cs => cs && cs.id && matchMe(cs) && !cloudCases[safeFirebaseKey(cs.id)])
+      .forEach(cs => uploads.push(cloudPut("caseAttempts/" + safeFirebaseKey(cs.id), cs)));
+    (state.homeworkSubmissions || [])
+      .filter(hw => hw && hw.id && matchMe(hw) && !cloudHw[safeFirebaseKey(hw.id)])
+      .forEach(hw => uploads.push(cloudPut("homeworkSubmissions/" + safeFirebaseKey(hw.id), hw)));
+    await Promise.all(uploads);
   }
 
   let activeSyncPromise = null;
   let lastSyncTimestamp = 0;
+
+  function isVideoActiveOnPage() {
+    if (!state.user) return false;
+    if (state.activeTab === "lessons") return true;
+    if (state.activeTab === "drills" && state.drillShowVideo) return true;
+    try {
+      if (typeof document !== "undefined" && document.querySelector && document.querySelector('iframe[src*="youtube"]')) {
+        return true;
+      }
+    } catch {}
+    return false;
+  }
 
   // Sync with Firebase Realtime Database (shared across phone app & website)
   async function syncFromServer() {
@@ -825,7 +843,6 @@
       try {
         const base = await getCloudBaseUrl();
         if (base) {
-          await syncCurrentPupilToCloud();
           const res = await fetch(`${base}/.json`, { cache: "no-store" });
           if (res.ok) {
             const db = (await res.json()) || {};
@@ -864,22 +881,73 @@
             }
             // Sync per-pupil flashcards, assignment checklist & daily streak between phone app & website
             if (state.user && state.user.role === "user" && !isExcludedPupil(state.user)) {
-              const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
-              const cloudProg = db.pupilProgress && (db.pupilProgress[safeFirebaseKey(uid)] || Object.values(db.pupilProgress).find(p => p && p.userId === uid));
+              const uid = state.user.userId || ("pupil-" + String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, "-"));
+              const normMyName = String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+              const cloudProg = db.pupilProgress && (
+                db.pupilProgress[safeFirebaseKey(uid)] ||
+                Object.values(db.pupilProgress).find(p => p && (p.userId === uid || String(p.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normMyName))
+              );
               const cloudTs = Number(cloudProg?.updatedAt || 0);
               const localTs = Number(state.progressUpdatedAt || 0);
-              if (cloudProg && cloudTs > localTs) {
-                state.masteredTerms = Array.isArray(cloudProg.masteredTerms) ? cloudProg.masteredTerms : [];
-                state.reviseTerms = Array.isArray(cloudProg.reviseTerms) ? cloudProg.reviseTerms : [];
-                state.assignmentChecklist = (cloudProg.assignmentChecklist && typeof cloudProg.assignmentChecklist === "object") ? cloudProg.assignmentChecklist : {};
-                if (cloudProg.streakData && cloudProg.streakData.lastDate) {
-                  state.streakData = cloudProg.streakData;
+              if (cloudProg) {
+                if (!hasSyncedCloudProgress) {
+                  // First sync on this device: merge safely so a fresh phone/desktop never wipes the other device's progress
+                  const mergedMastered = Array.from(new Set([
+                    ...(Array.isArray(cloudProg.masteredTerms) ? cloudProg.masteredTerms : []),
+                    ...(Array.isArray(state.masteredTerms) ? state.masteredTerms : [])
+                  ]));
+                  const masteredSet = new Set(mergedMastered);
+                  const mergedRevise = Array.from(new Set([
+                    ...(Array.isArray(cloudProg.reviseTerms) ? cloudProg.reviseTerms : []),
+                    ...(Array.isArray(state.reviseTerms) ? state.reviseTerms : [])
+                  ])).filter(t => !masteredSet.has(t));
+                  const mergedChecklist = {
+                    ...((cloudProg.assignmentChecklist && typeof cloudProg.assignmentChecklist === "object") ? cloudProg.assignmentChecklist : {})
+                  };
+                  Object.entries(state.assignmentChecklist || {}).forEach(([k, v]) => {
+                    if (v) mergedChecklist[k] = true;
+                  });
+                  const cStreak = cloudProg.streakData || {};
+                  const lStreak = state.streakData || {};
+                  let mergedStreak = cStreak.lastDate ? { ...cStreak } : { ...lStreak };
+                  if (lStreak.lastDate && (!cStreak.lastDate || lStreak.lastDate > cStreak.lastDate)) {
+                    mergedStreak = { ...lStreak };
+                  } else if (lStreak.lastDate && cStreak.lastDate && lStreak.lastDate === cStreak.lastDate) {
+                    mergedStreak = { lastDate: lStreak.lastDate, days: Math.max(Number(lStreak.days) || 1, Number(cStreak.days) || 1) };
+                  }
+                  const hadLocalAdditions =
+                    mergedMastered.length > (cloudProg.masteredTerms?.length || 0) ||
+                    mergedRevise.length > (cloudProg.reviseTerms?.length || 0) ||
+                    Object.keys(mergedChecklist).filter(k => mergedChecklist[k]).length > Object.keys(cloudProg.assignmentChecklist || {}).filter(k => cloudProg.assignmentChecklist[k]).length ||
+                    (mergedStreak.lastDate && mergedStreak.lastDate > (cStreak.lastDate || "")) ||
+                    (Number(mergedStreak.days) || 0) > (Number(cStreak.days) || 0);
+                  state.masteredTerms = mergedMastered;
+                  state.reviseTerms = mergedRevise;
+                  state.assignmentChecklist = mergedChecklist;
+                  if (mergedStreak.lastDate) state.streakData = mergedStreak;
+                  state.progressUpdatedAt = hadLocalAdditions ? Math.max(Date.now(), cloudTs + 1) : Math.max(cloudTs, localTs);
+                  hasSyncedCloudProgress = true;
+                  if (hadLocalAdditions) syncPupilProgressToCloud(true);
+                } else if (cloudTs > localTs) {
+                  state.masteredTerms = Array.isArray(cloudProg.masteredTerms) ? cloudProg.masteredTerms : [];
+                  state.reviseTerms = Array.isArray(cloudProg.reviseTerms) ? cloudProg.reviseTerms : [];
+                  state.assignmentChecklist = (cloudProg.assignmentChecklist && typeof cloudProg.assignmentChecklist === "object") ? cloudProg.assignmentChecklist : {};
+                  if (cloudProg.streakData && cloudProg.streakData.lastDate) {
+                    state.streakData = cloudProg.streakData;
+                  }
+                  state.progressUpdatedAt = cloudTs;
+                } else if (localTs > cloudTs) {
+                  syncPupilProgressToCloud(true);
                 }
-                state.progressUpdatedAt = cloudTs;
-              } else if (localTs > cloudTs) {
-                syncPupilProgressToCloud();
+              } else {
+                hasSyncedCloudProgress = true;
+                if (localTs > 0 || (state.masteredTerms || []).length || (state.reviseTerms || []).length || Object.values(state.assignmentChecklist || {}).some(Boolean)) {
+                  syncPupilProgressToCloud(true);
+                }
               }
             }
+            // Push any local attempts/case studies/homework missing from Firebase (diff-only, fast on mobile)
+            await syncCurrentPupilToCloud(db);
             // Keep active colleague teacher's assigned classes in sync across website & phone app
             if (state.user && isTeacherUser(state.user) && !state.user.owner) {
               const tRec = (state.teachers || []).find(
@@ -901,10 +969,9 @@
             state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
             lastSyncTimestamp = Date.now();
             saveLocalState();
-            // Never interrupt a pupil or teacher while actively typing in an input/textarea or watching a video
+            // Never interrupt a pupil or teacher while actively typing OR watching an embedded YouTube video!
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-            const watchingVideo = Boolean(state.user) && (state.activeTab === "lessons" || (state.activeTab === "drills" && state.drillShowVideo) || tag === "IFRAME");
-            if (!watchingVideo && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && tag !== "IFRAME" && !isVideoActiveOnPage()) {
               render();
             } else {
               // If typing name on login screen, refresh returning-pupil recognition hint live
@@ -920,8 +987,7 @@
           } else if (res.status === 401 || res.status === 403) {
             state.cloudSyncError = 'Firebase Locked (401 — Test Mode rules expired). Open console.firebase.google.com → n5-business-hub → Realtime Database → Rules, set ".read": true and ".write": true (remove the "now < ..." expiry), click Publish, then click Refresh Live Scores.';
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-            const watchingVideo = Boolean(state.user) && (state.activeTab === "lessons" || (state.activeTab === "drills" && state.drillShowVideo) || tag === "IFRAME");
-            if (!watchingVideo && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && tag !== "IFRAME" && !isVideoActiveOnPage()) {
               render();
             }
           }
@@ -953,15 +1019,19 @@
   function getUserAttempts() {
     if (!state.user) return [];
     if (state.user.role === "admin") return state.attempts;
+    const normName = String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const normCode = String(state.user.classCode || "").trim().toUpperCase();
     return state.attempts.filter(
-      a => a.userId === state.user.userId || (a.userName?.toLowerCase() === state.user.name?.toLowerCase() && a.classCode?.toUpperCase() === state.user.classCode?.toUpperCase())
+      a => a.userId === state.user.userId || (String(a.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normName && (!normCode || String(a.classCode || "").trim().toUpperCase() === normCode))
     );
   }
 
   function getUserHwSubmissions() {
     if (!state.user) return [];
+    const normName = String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const normCode = String(state.user.classCode || "").trim().toUpperCase();
     return state.homeworkSubmissions.filter(
-      s => s.userId === state.user.userId || (s.userName?.toLowerCase() === state.user.name?.toLowerCase() && s.classCode?.toUpperCase() === state.user.classCode?.toUpperCase())
+      s => s.userId === state.user.userId || (String(s.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normName && (!normCode || String(s.classCode || "").trim().toUpperCase() === normCode))
     );
   }
 
@@ -1379,9 +1449,10 @@
                       </div>
                       <div class="video-frame-wrap">
                         <iframe
-                          src="https://www.youtube-nocookie.com/embed/${escapeHtml(guide.videoId)}"
+                          src="https://www.youtube-nocookie.com/embed/${escapeHtml(guide.videoId)}?rel=0&playsinline=1&modestbranding=1"
                           title="${escapeHtml(guide.videoTitle)}"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          referrerpolicy="strict-origin-when-cross-origin"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                           allowfullscreen
                         ></iframe>
                       </div>
@@ -1630,9 +1701,10 @@
               ${videoId ? `
                 <div class="video-frame-wrap">
                   <iframe
-                    src="https://www.youtube-nocookie.com/embed/${escapeHtml(videoId)}"
+                    src="https://www.youtube-nocookie.com/embed/${escapeHtml(videoId)}?rel=0&playsinline=1&modestbranding=1"
                     title="${escapeHtml(videoTitle)}"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowfullscreen
                   ></iframe>
                 </div>
@@ -1748,14 +1820,14 @@
             ${activeCard ? `
               <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--border);">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                  <h3 style="font-size:17px;margin:0;">Interactive Key-Term Flashcards (${safeCardIdx + 1} of ${defs.length})</h3>
-                  <span class="badge badge-warning">${state.reviseTerms.length} flagged for revision</span>
+                  <h3 id="lesson-fc-heading" style="font-size:17px;margin:0;">Interactive Key-Term Flashcards (${safeCardIdx + 1} of ${defs.length})</h3>
+                  <span id="lesson-fc-revise-badge" class="badge badge-warning">${state.reviseTerms.length} flagged for revision</span>
                 </div>
 
                 <div class="flashcard-box" id="flashcard-flip-box">
                   <div>
-                    <span class="kicker">${state.flashcardFlipped ? "SQA DEFINITION (CLICK CARD TO FLIP)" : "KEY TERM (CLICK CARD TO REVEAL DEFINITION)"}</span>
-                    <h4 style="font-size:20px;margin:8px 0;">
+                    <span id="lesson-fc-kicker" class="kicker">${state.flashcardFlipped ? "SQA DEFINITION (CLICK CARD TO FLIP)" : "KEY TERM (CLICK CARD TO REVEAL DEFINITION)"}</span>
+                    <h4 id="lesson-fc-text" style="font-size:20px;margin:8px 0;">
                       ${escapeHtml(state.flashcardFlipped ? activeCard.definition : activeCard.term)}
                     </h4>
                   </div>
@@ -3830,6 +3902,7 @@
             lastActiveAt: new Date().toISOString()
           });
         }
+        hasSyncedCloudProgress = false;
         saveLocalState();
         render();
         await syncFromServer();
@@ -3839,6 +3912,7 @@
     document.getElementById("btn-continue-remembered")?.addEventListener("click", async () => {
       if (state.rememberedPupil) {
         state.user = { ...state.rememberedPupil, role: "user" };
+        hasSyncedCloudProgress = false;
         saveLocalState();
         render();
         await syncFromServer();
@@ -3929,12 +4003,14 @@
 
     document.getElementById("btn-logout")?.addEventListener("click", () => {
       state.user = null;
+      state.activeTab = "dashboard";
       state.teacherUnlocked = false;
       state.teacherPinInput = "";
       state.masteredTerms = [];
       state.reviseTerms = [];
       state.assignmentChecklist = {};
       state.progressUpdatedAt = 0;
+      hasSyncedCloudProgress = false;
       saveLocalState();
       render();
     });
@@ -3944,6 +4020,9 @@
       btn.addEventListener("click", () => {
         state.activeTab = btn.getAttribute("data-tab");
         render();
+        if (!isVideoActiveOnPage() && Date.now() - lastSyncTimestamp > 5000) {
+          syncFromServer();
+        }
       });
     });
 
@@ -4322,10 +4401,27 @@
       });
     });
 
+    const updateLessonFlashcardInPlace = () => {
+      const topicLessons = DATA.lessons.filter(l => l.topic === state.lessonTopic);
+      const activeLesson = topicLessons.find(l => l.title === state.lessonTitle) || topicLessons[0];
+      const defs = activeLesson?.definitions || [];
+      if (!defs.length) return;
+      const safeIdx = state.flashcardIdx % defs.length;
+      const card = defs[safeIdx];
+      const headingEl = document.getElementById("lesson-fc-heading");
+      const badgeEl = document.getElementById("lesson-fc-revise-badge");
+      const kickerEl = document.getElementById("lesson-fc-kicker");
+      const textEl = document.getElementById("lesson-fc-text");
+      if (headingEl) headingEl.textContent = `Interactive Key-Term Flashcards (${safeIdx + 1} of ${defs.length})`;
+      if (badgeEl) badgeEl.textContent = `${state.reviseTerms.length} flagged for revision`;
+      if (kickerEl) kickerEl.textContent = state.flashcardFlipped ? "SQA DEFINITION (CLICK CARD TO FLIP)" : "KEY TERM (CLICK CARD TO REVEAL DEFINITION)";
+      if (textEl) textEl.textContent = state.flashcardFlipped ? card.definition : card.term;
+    };
+
     document.getElementById("flashcard-flip-box")?.addEventListener("click", e => {
       if (e.target.closest("button")) return;
       state.flashcardFlipped = !state.flashcardFlipped;
-      render();
+      updateLessonFlashcardInPlace();
     });
 
     document.getElementById("btn-card-need-revise")?.addEventListener("click", () => {
@@ -4341,7 +4437,7 @@
       state.flashcardFlipped = false;
       saveLocalState();
       syncPupilProgressToCloud();
-      render();
+      updateLessonFlashcardInPlace();
     });
 
     document.getElementById("btn-card-know-this")?.addEventListener("click", () => {
@@ -4358,7 +4454,7 @@
       state.flashcardFlipped = false;
       saveLocalState();
       syncPupilProgressToCloud();
-      render();
+      updateLessonFlashcardInPlace();
     });
 
     document.querySelectorAll("[data-lesson-task-input]").forEach(box => {
@@ -5237,18 +5333,19 @@
       const { pupil, code } = pendingUrlLogin;
       pendingUrlLogin = null;
       if (applyUrlPupilLogin(pupil, code, true)) {
-        await syncCurrentPupilToCloud();
+        hasSyncedCloudProgress = false;
+        await syncFromServer();
       }
       render();
     }
   });
   setInterval(() => {
-    if (document.visibilityState === "visible" && (state.user || state.activeTab === "teacher")) {
+    if (document.visibilityState === "visible" && !isVideoActiveOnPage() && (state.user || state.activeTab === "teacher")) {
       syncFromServer();
     }
   }, 30000);
   const syncOnResume = () => {
-    if (document.visibilityState === "visible" && Date.now() - lastSyncTimestamp > 5000) {
+    if (document.visibilityState === "visible" && !isVideoActiveOnPage() && Date.now() - lastSyncTimestamp > 5000) {
       syncFromServer();
     }
   };
