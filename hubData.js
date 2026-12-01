@@ -202,10 +202,10 @@ window.N5_HUB_DATA = {
         }
       ],
       "video": {
-        "videoId": "",
-        "title": "National 5 Business Management — Customer satisfaction",
-        "channel": "@ScottishEducationalVideos · Your Business Tutor (N5)",
-        "duration": "10:40",
+        "videoId": "5KK-oGhRZDc",
+        "title": "Customer Satisfaction — N5 Business Management",
+        "channel": "Sense Business (SCQF Level 5)",
+        "duration": "06:15",
         "summary": "How organisations deliver high standards of customer service, handle complaints, offer after-sales support, and the benefits of repeat custom."
       }
     },
@@ -432,10 +432,10 @@ window.N5_HUB_DATA = {
         }
       ],
       "video": {
-        "videoId": "",
-        "title": "National 5 Business Management — Objectives",
-        "channel": "@ScottishEducationalVideos · Your Business Tutor (N5)",
-        "duration": "8:50",
+        "videoId": "jHAanKOnK6k",
+        "title": "Objectives — N5 Business Management",
+        "channel": "Your Business Tutor (SQA N5)",
+        "duration": "08:50",
         "summary": "Why different organisations set different objectives (profit maximisation, survival, growth, customer satisfaction, market share, and service provision)."
       }
     },
@@ -861,10 +861,10 @@ window.N5_HUB_DATA = {
         }
       ],
       "video": {
-        "videoId": "",
-        "title": "National 5 Business Management — Market research",
-        "channel": "@ScottishEducationalVideos · Your Business Tutor (N5)",
-        "duration": "9:15",
+        "videoId": "blunszFc6f0",
+        "title": "Market Research & Sampling Methods — SQA Business Revision",
+        "channel": "Your Business Tutor (SQA)",
+        "duration": "09:15",
         "summary": "Compares field research (surveys, interviews, focus groups, observations) and desk research (websites, reports, sales data) with advantages and drawbacks."
       }
     },
@@ -2079,10 +2079,10 @@ window.N5_HUB_DATA = {
         }
       ],
       "video": {
-        "videoId": "",
-        "title": "National 5 Business Management — Training",
-        "channel": "@ScottishEducationalVideos · Your Business Tutor (N5)",
-        "duration": "9:40",
+        "videoId": "b7mqLmKGPJE",
+        "title": "Training & Development — SQA Business Revision",
+        "channel": "SQA Business Revision",
+        "duration": "09:40",
         "summary": "Why organisations use induction training for new starters, on-the-job vs off-the-job training, and the benefits and costs of staff development."
       }
     },
@@ -2508,10 +2508,10 @@ window.N5_HUB_DATA = {
         }
       ],
       "video": {
-        "videoId": "",
-        "title": "National 5 Business Management — Technology in managing people",
-        "channel": "@ScottishEducationalVideos · Your Business Tutor (N5)",
-        "duration": "8:30",
+        "videoId": "CH1pcrDDgLs",
+        "title": "Communication & Technology in Managing People — UK Business Revision",
+        "channel": "BizzWizard (UK Business Revision)",
+        "duration": "08:30",
         "summary": "How online recruitment portals, video conferencing, e-learning, electronic staff records and collaborative tools support modern HR."
       }
     },
@@ -2784,10 +2784,10 @@ window.N5_HUB_DATA = {
         }
       ],
       "video": {
-        "videoId": "",
-        "title": "National 5 Business Management — Income statements",
-        "channel": "@ScottishEducationalVideos · Your Business Tutor (N5)",
-        "duration": "9:35",
+        "videoId": "QGB2SItQMgU",
+        "title": "Income Statements — N5 Business Management",
+        "channel": "Your Business Tutor (SQA N5)",
+        "duration": "09:35",
         "summary": "Explains the structure of an Income Statement (Trading, Profit & Loss), how to calculate Gross Profit and Profit for the Year, and how to improve profit."
       }
     },

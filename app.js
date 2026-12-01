@@ -291,7 +291,11 @@
       streakData: { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
       progressUpdatedAt: 0,
       cloudSyncUrl: "",
-      customVideos: {}
+      customVideos: {},
+      hubTextSize: "md",
+      hubCreamMode: false,
+      readSpeed: 0.96,
+      pendingCloudQueue: []
     };
   }
 
@@ -313,7 +317,11 @@
         progressUpdatedAt: state.progressUpdatedAt || 0,
         cloudSyncUrl: state.cloudSyncUrl || "",
         customVideos: state.customVideos,
-        rememberedPupil: state.rememberedPupil
+        rememberedPupil: state.rememberedPupil,
+        hubTextSize: state.hubTextSize || "md",
+        hubCreamMode: Boolean(state.hubCreamMode),
+        readSpeed: Number(state.readSpeed) || 0.96,
+        pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : []
       }));
     } catch {}
   }
@@ -359,6 +367,7 @@
     showPhoneAppModal: !isStandaloneApp,
     loginName: "",
     loginCode: "",
+    inviteClassLabel: "",
     loginError: "",
     showTeacherLogin: isTeacherUrl && !hasVerifiedTeacherSession,
     teacherNameInput: "Mrs Straub (Business Teacher)",
@@ -366,13 +375,24 @@
     teacherPinError: "",
     teacherUnlocked: isTeacherUser(initialUser),
     activeTab: isTeacherUser(initialUser) ? "teacher" : "dashboard",
-    // Timed SQA Mini-Exam Sprint state
+    // Global Pupil Reading & Accessibility Controls
+    hubTextSize: saved.hubTextSize || "md",
+    hubCreamMode: Boolean(saved.hubCreamMode),
+    readSpeed: Number(saved.readSpeed) || 0.96,
+    showA11yBar: false,
+    // Offline & Auto-Retry Sync Queue
+    isOnline: typeof navigator !== "undefined" ? navigator.onLine !== false : true,
+    pendingCloudQueue: Array.isArray(saved.pendingCloudQueue) ? saved.pendingCloudQueue : [],
+    syncStatusToast: "",
+    // Timed SQA Mini-Exam Sprint & Targeted Weakest-5 Quiz state
     examQuestions: [],
     examAnswers: {},
     examResults: null,
     examSecondsLeft: 900,
     examTimerId: null,
     examRunning: false,
+    weakQuizMode: false,
+    weakQuizFocus: "",
     speakingText: "",
  // 'dashboard' | 'drills' | 'lessons' | 'practice' | 'cases' | 'homework' | 'progress' | 'teacher'
 
@@ -435,6 +455,7 @@
     inspectTextSize: "md",
     inspectHighContrast: false,
     inspectShowFeedback: true,
+    hwMatrixMonth: DATA.homeworkMonths[0] || "",
 
     // Synced DB collections
     classes: saved.classes,
@@ -617,18 +638,128 @@
     return String(str || "id").replace(/[.#$\[\]\/\s]+/g, "_").slice(0, 80);
   }
 
-  async function cloudPut(path, value) {
+  let syncToastTimer = null;
+
+  function getCloudStatusState() {
+    const online = typeof navigator !== "undefined" ? navigator.onLine !== false : state.isOnline !== false;
+    state.isOnline = online;
+    const pendingCount = Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.length : 0;
+    if (!online) {
+      return {
+        cls: "cloud-status-pill is-offline",
+        text: pendingCount > 0 ? `📡 Offline · ${pendingCount} saved locally` : "📡 Offline · Saving locally"
+      };
+    }
+    if (pendingCount > 0) {
+      return {
+        cls: "cloud-status-pill is-pending",
+        text: `🔄 Syncing ${pendingCount} pending…`
+      };
+    }
+    if (state.syncStatusToast) {
+      return {
+        cls: "cloud-status-pill is-synced",
+        text: state.syncStatusToast
+      };
+    }
+    return { cls: "cloud-status-pill is-hidden", text: "" };
+  }
+
+  function updateCloudStatusPillInPlace() {
+    try {
+      const pill = typeof document !== "undefined" ? document.getElementById("cloud-status-pill") : null;
+      if (!pill) return;
+      const info = getCloudStatusState();
+      pill.className = info.cls;
+      pill.textContent = info.text;
+    } catch {}
+  }
+
+  function showCloudSyncToast(msg, durationMs = 3200) {
+    state.syncStatusToast = msg;
+    updateCloudStatusPillInPlace();
+    if (syncToastTimer) clearTimeout(syncToastTimer);
+    syncToastTimer = setTimeout(() => {
+      state.syncStatusToast = "";
+      updateCloudStatusPillInPlace();
+    }, durationMs);
+  }
+
+  function enqueuePendingCloudPut(path, value) {
+    if (!path) return;
+    const list = Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.filter(i => i && i.path !== path) : [];
+    list.push({ path, value, ts: Date.now() });
+    state.pendingCloudQueue = list.slice(-100);
+    saveLocalState();
+    updateCloudStatusPillInPlace();
+  }
+
+  function removePendingCloudPut(path) {
+    if (!Array.isArray(state.pendingCloudQueue) || !state.pendingCloudQueue.length) return;
+    const next = state.pendingCloudQueue.filter(i => i && i.path !== path);
+    if (next.length !== state.pendingCloudQueue.length) {
+      state.pendingCloudQueue = next;
+      saveLocalState();
+      updateCloudStatusPillInPlace();
+    }
+  }
+
+  async function cloudPut(path, value, opts = {}) {
+    const online = typeof navigator !== "undefined" ? navigator.onLine !== false : state.isOnline !== false;
+    state.isOnline = online;
+    if (!online) {
+      if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
+      return false;
+    }
     try {
       const base = await getCloudBaseUrl();
-      if (!base) return false;
+      if (!base) {
+        if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
+        return false;
+      }
       const r = await fetchWithTimeout(`${base}/${path}.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(value)
       }, 8000);
-      return r.ok;
-    } catch {
+      if (r.ok) {
+        removePendingCloudPut(path);
+        return true;
+      }
+      if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
       return false;
+    } catch {
+      if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
+      return false;
+    }
+  }
+
+  let flushingQueuePromise = null;
+  async function flushPendingCloudQueue() {
+    if (flushingQueuePromise) return flushingQueuePromise;
+    const online = typeof navigator !== "undefined" ? navigator.onLine !== false : state.isOnline !== false;
+    state.isOnline = online;
+    if (!online || !Array.isArray(state.pendingCloudQueue) || !state.pendingCloudQueue.length) return 0;
+    flushingQueuePromise = (async () => {
+      let flushed = 0;
+      const snapshot = [...state.pendingCloudQueue];
+      for (const item of snapshot) {
+        if (!item || !item.path) continue;
+        const ok = await cloudPut(item.path, item.value, { fromQueue: true });
+        if (ok) flushed++;
+        else break;
+      }
+      if (flushed > 0 && state.pendingCloudQueue.length === 0) {
+        showCloudSyncToast(`✓ Synced ${flushed} offline ${flushed === 1 ? "item" : "items"}`);
+      } else {
+        updateCloudStatusPillInPlace();
+      }
+      return flushed;
+    })();
+    try {
+      return await flushingQueuePromise;
+    } finally {
+      flushingQueuePromise = null;
     }
   }
 
@@ -833,20 +964,22 @@
       lastActiveAt: new Date().toISOString()
     };
     const uploads = [cloudPut("pupils/" + safeFirebaseKey(uid), pupilRec)];
-    const matchMe = x => x && (x.userId === uid || String(x.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normMyName);
-    const cloudAttempts = cloudDb?.attempts || {};
-    const cloudCases = cloudDb?.caseAttempts || {};
-    const cloudHw = cloudDb?.homeworkSubmissions || {};
-    // Push any local attempts, case studies & homework not yet in Firebase so desktop & mobile stay 100% linked
-    (state.attempts || [])
-      .filter(att => att && att.id && matchMe(att) && !cloudAttempts[safeFirebaseKey(att.id)])
-      .forEach(att => uploads.push(cloudPut("attempts/" + safeFirebaseKey(att.id), att)));
-    (state.caseAttempts || [])
-      .filter(cs => cs && cs.id && matchMe(cs) && !cloudCases[safeFirebaseKey(cs.id)])
-      .forEach(cs => uploads.push(cloudPut("caseAttempts/" + safeFirebaseKey(cs.id), cs)));
-    (state.homeworkSubmissions || [])
-      .filter(hw => hw && hw.id && matchMe(hw) && !cloudHw[safeFirebaseKey(hw.id)])
-      .forEach(hw => uploads.push(cloudPut("homeworkSubmissions/" + safeFirebaseKey(hw.id), hw)));
+    if (cloudDb) {
+      const matchMe = x => x && (x.userId === uid || String(x.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normMyName);
+      const cloudAttempts = cloudDb.attempts || {};
+      const cloudCases = cloudDb.caseAttempts || {};
+      const cloudHw = cloudDb.homeworkSubmissions || {};
+      // Push any local attempts, case studies & homework not yet in Firebase so desktop & mobile stay 100% linked
+      (state.attempts || [])
+        .filter(att => att && att.id && matchMe(att) && !cloudAttempts[safeFirebaseKey(att.id)])
+        .forEach(att => uploads.push(cloudPut("attempts/" + safeFirebaseKey(att.id), att)));
+      (state.caseAttempts || [])
+        .filter(cs => cs && cs.id && matchMe(cs) && !cloudCases[safeFirebaseKey(cs.id)])
+        .forEach(cs => uploads.push(cloudPut("caseAttempts/" + safeFirebaseKey(cs.id), cs)));
+      (state.homeworkSubmissions || [])
+        .filter(hw => hw && hw.id && matchMe(hw) && !cloudHw[safeFirebaseKey(hw.id)])
+        .forEach(hw => uploads.push(cloudPut("homeworkSubmissions/" + safeFirebaseKey(hw.id), hw)));
+    }
     await Promise.all(uploads);
   }
 
@@ -867,9 +1000,15 @@
 
   // Sync with Firebase Realtime Database (shared across phone app & website)
   async function syncFromServer() {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      state.isOnline = false;
+      updateCloudStatusPillInPlace();
+      return;
+    }
     if (activeSyncPromise) return activeSyncPromise;
     activeSyncPromise = (async () => {
       try {
+        await flushPendingCloudQueue();
         const base = await getCloudBaseUrl();
         if (base) {
           const res = await fetchWithTimeout(`${base}/.json`, { cache: "no-store" }, 8000);
@@ -879,6 +1018,22 @@
             if (db.teachers) state.teachers = mergeById(state.teachers, db.teachers, "id");
             if (db.pupils) state.pupils = cleanPupilList(mergeById(state.pupils, db.pupils, "userId"));
             else state.pupils = cleanPupilList(state.pupils);
+            if (db.customVideos && typeof db.customVideos === "object") {
+              const mergedVideos = { ...(state.customVideos || {}) };
+              Object.entries(db.customVideos).forEach(([k, entry]) => {
+                if (!entry || typeof entry !== "object" || !entry.videoId) return;
+                const titleKey = entry.lessonTitle || k;
+                if (titleKey) {
+                  mergedVideos[titleKey] = {
+                    videoId: entry.videoId,
+                    title: entry.title || `Custom Teacher Video — ${titleKey}`,
+                    updatedBy: entry.updatedBy || "",
+                    updatedAt: entry.updatedAt || 0
+                  };
+                }
+              });
+              state.customVideos = mergedVideos;
+            }
             if (db.attempts) {
               state.attempts = mergeById(state.attempts, db.attempts, "id")
                 .filter(a => {
@@ -1233,6 +1388,13 @@
             </div>
           ` : ""}
 
+          ${state.inviteClassLabel ? `
+            <div style="background:#dcfce7;border:1.5px solid #86efac;border-radius:12px;padding:11px 14px;margin-bottom:14px;color:#14532d;font-size:13.5px;">
+              <strong>🏫 Joining Class: ${escapeHtml(state.inviteClassLabel)}</strong><br/>
+              Your class code is already filled in below — just type your <strong>full name</strong> and tap Enter!
+            </div>
+          ` : ""}
+
           <p class="login-lead">
             <strong>Returning pupils:</strong> just type your <strong>full name</strong> to log straight back in!<br/>
             <span style="font-size:13.5px;">First-time pupils: enter your name and class code (<strong>4GBM1</strong>, <strong>4FBM2</strong>, <strong>4CBM3</strong>, or <strong>ABCD</strong>) once.</span>
@@ -1344,6 +1506,32 @@
             ${escapeHtml(res.modelAnswer || q?.solution || "")}
           </div>
         </div>
+      </div>
+    `;
+  }
+
+  function renderAnswerToolsRow(opts = {}) {
+    const locked = Boolean(opts.locked);
+    return `
+      <div class="answer-tools-row no-print">
+        ${!locked ? `<button type="button" class="btn-tool" data-dictate-answer="1" title="Dictate your answer using your microphone (UK English)">🎤 Dictate Answer</button>` : ""}
+        <button type="button" class="btn-tool" data-read-my-answer="1" title="Listen to your own written answer read aloud to check for sense and spelling">🔊 Read My Answer</button>
+      </div>
+    `;
+  }
+
+  function renderTeacherCommentBanner(record) {
+    if (!record) return "";
+    const comment = String(record.teacherComment || "").trim();
+    const overridden = Boolean(record.teacherOverridden);
+    if (!comment && !overridden) return "";
+    const reviewer = record.teacherReviewedBy || "Your Teacher";
+    return `
+      <div class="teacher-comment-banner">
+        <div style="font-weight:800;font-size:12.5px;color:var(--primary);margin-bottom:3px;">
+          👩‍🏫 Teacher Feedback (${escapeHtml(reviewer)})${overridden ? ` · Updated Mark: ${record.marks}/${record.marksAvailable} (${record.percentage}%)` : ""}
+        </div>
+        ${comment ? `<div style="white-space:pre-wrap;">${escapeHtml(comment)}</div>` : `<div style="font-size:13px;color:var(--text-secondary);">Your teacher has reviewed and updated your mark.</div>`}
       </div>
     `;
   }
@@ -1519,6 +1707,7 @@
                 <label for="drill-answer-box" style="font-weight:600;font-size:13.5px;display:block;margin-bottom:6px;">
                   Your answer (aim for ${currentQ.marks} distinct ${currentQ.marks === 1 ? "point" : "points"}):
                 </label>
+                ${renderAnswerToolsRow()}
                 <textarea
                   id="drill-answer-box"
                   rows="4"
@@ -1898,6 +2087,7 @@
                           <strong style="font-size:13.5px;color:#7c3aed;flex:1;">Task ${idx + 1}: ${escapeHtml(t.prompt)}</strong>
                           <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Task ${idx + 1}. ${t.prompt}`)}" title="Read task aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
                         </div>
+                        ${renderAnswerToolsRow()}
                         <textarea rows="2" data-lesson-task-input="${escapeHtml(tKey)}" placeholder="Write your answer first…" style="margin-top:6px;">${escapeHtml(tAns)}</textarea>
                         <div style="margin-top:6px;">
                           <button type="button" class="btn btn-outline btn-sm" data-check-lesson-task="${escapeHtml(tKey)}">
@@ -2049,6 +2239,7 @@
 
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0 12px 0;"><h3 style="font-size:18px;margin:0;flex:1;">${escapeHtml(currentQ.text)}</h3><button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${currentQ.text} (${currentQ.marks} ${currentQ.marks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" aria-label="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button></div>
 
+            ${renderAnswerToolsRow()}
             <textarea
               id="prac-answer-box"
               rows="5"
@@ -2174,6 +2365,7 @@
                     ` : ""}
                   </div>
                 ` : ""}
+                ${renderAnswerToolsRow()}
                 <textarea
                   rows="4"
                   data-case-input="${escapeHtml(key)}"
@@ -2190,6 +2382,7 @@
                   </div>
                 ` : ""}
                 ${renderFeedbackCard(res, { marks: q.marks, acceptedPoints: qGuidance, solution: q.solution || qGuidance.map(g => `• ${g} (1)`).join("\n") })}
+                ${myCaseAttempts[0] ? renderTeacherCommentBanner(myCaseAttempts[0]) : ""}
                 ${myCaseAttempts.length > 0 ? `
                   <details style="margin-top:10px;padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border);font-size:13px;">
                     <summary style="font-weight:700;cursor:pointer;">Attempt history (${myCaseAttempts.length})</summary>
@@ -2199,6 +2392,7 @@
                           <strong>Attempt ${myCaseAttempts.length - i}: ${att.marks}/${att.marksAvailable}</strong>
                           <small style="color:var(--text-muted);margin-left:8px;">${escapeHtml(att.createdAt)}</small>
                           <div style="margin-top:2px;">${escapeHtml(att.answer)}</div>
+                          ${renderTeacherCommentBanner(att)}
                         </div>
                       `).join("")}
                     </div>
@@ -2291,6 +2485,7 @@
                     Draw the diagram on paper first. Type the features and labels you included for an indicative online checklist, then ask your teacher to check the actual drawing.
                   </p>
                 ` : ""}
+                ${renderAnswerToolsRow({ locked: Boolean(existingSub) })}
                 <textarea
                   rows="4"
                   data-hw-input="${escapeHtml(hw.id)}"
@@ -2309,6 +2504,7 @@
                     </div>
                   ` : ""}
                 ` : ""}
+                ${renderTeacherCommentBanner(existingSub)}
                 ${renderFeedbackCard(res, { marks: hw.marks, acceptedPoints: qAccepted, markingRule: hw.markingRule, solution: hw.solution || qAccepted.map(p => `• ${p} (1)`).join("\n") })}
               </div>
             `;
@@ -2400,6 +2596,7 @@
                     <td>
                       <div style="font-size:13px;"><strong>Answer:</strong> ${escapeHtml(a.answer)}</div>
                       ${a.improvements?.length ? `<div style="font-size:12.5px;color:var(--warning);margin-top:3px;"><strong>To improve:</strong> ${escapeHtml(a.improvements[0])}</div>` : ""}
+                      ${renderTeacherCommentBanner(a)}
                     </td>
                   </tr>
                 `).join("")}
@@ -2586,6 +2783,7 @@
             const marksEarned = h.marks ?? 0;
             const pct = h.percentage ?? (marksAvail ? Math.round((marksEarned / marksAvail) * 100) : 0);
             return {
+              recordId: h.id || "",
               section: "homework",
               typeLabel: "Homework",
               title: hwObj ? `Q${hwObj.number} · ${hwObj.month} (${hwObj.topic})` : (h.month ? `${h.month} · ${h.topic || h.questionId}` : h.questionId),
@@ -2601,6 +2799,9 @@
               awardedPoints: Array.isArray(h.awardedPoints) ? h.awardedPoints : [],
               feedback: h.feedback || "",
               improvements: Array.isArray(h.improvements) ? h.improvements : [],
+              teacherComment: h.teacherComment || "",
+              teacherReviewedBy: h.teacherReviewedBy || "",
+              teacherOverridden: Boolean(h.teacherOverridden),
               modelAnswer: hwObj?.solution || (Array.isArray(hwObj?.modelPoints) ? hwObj.modelPoints.map(pt => `• ${pt}`).join("\n") : "")
             };
           });
@@ -2611,6 +2812,7 @@
             const marksEarned = a.marks ?? 0;
             const pct = a.percentage ?? (marksAvail ? Math.round((marksEarned / marksAvail) * 100) : 0);
             return {
+              recordId: a.id || "",
               section: "practice",
               typeLabel: modeLabel(a.mode),
               title: `${qObj?.topic || a.topic || "Topic"} — ${a.subtopic || qObj?.subtopic || a.questionId}`,
@@ -2626,6 +2828,9 @@
               awardedPoints: Array.isArray(a.awardedPoints) ? a.awardedPoints : [],
               feedback: a.feedback || "",
               improvements: Array.isArray(a.improvements) ? a.improvements : [],
+              teacherComment: a.teacherComment || "",
+              teacherReviewedBy: a.teacherReviewedBy || "",
+              teacherOverridden: Boolean(a.teacherOverridden),
               modelAnswer: qObj?.solution || (Array.isArray(qObj?.modelPoints) ? qObj.modelPoints.map(pt => `• ${pt}`).join("\n") : "")
             };
           });
@@ -2637,6 +2842,7 @@
             const marksEarned = c.marks ?? 0;
             const pct = c.percentage ?? (marksAvail ? Math.round((marksEarned / marksAvail) * 100) : 0);
             return {
+              recordId: c.id || "",
               section: "cases",
               typeLabel: "Case Study",
               title: `${csObj?.title || c.caseId} — Q${(c.questionIndex || 0) + 1}`,
@@ -2652,6 +2858,9 @@
               awardedPoints: Array.isArray(c.awardedPoints) ? c.awardedPoints : [],
               feedback: c.feedback || "",
               improvements: Array.isArray(c.improvements) ? c.improvements : [],
+              teacherComment: c.teacherComment || "",
+              teacherReviewedBy: c.teacherReviewedBy || "",
+              teacherOverridden: Boolean(c.teacherOverridden),
               modelAnswer: csQ?.solution || (Array.isArray(csQ?.points) ? csQ.points.map(pt => `• ${pt}`).join("\n") : "")
             };
           });
@@ -2830,6 +3039,36 @@
                           ` : ""}
                         </div>
                       ` : ""}
+
+                      ${renderTeacherCommentBanner({
+                        teacherComment: card.teacherComment,
+                        teacherReviewedBy: card.teacherReviewedBy,
+                        teacherOverridden: card.teacherOverridden,
+                        marks: card.marks,
+                        marksAvailable: card.marksAvailable,
+                        percentage: card.pct
+                      })}
+
+                      ${card.recordId ? `
+                        <details class="teacher-override-details no-print">
+                          <summary>✏️ ${card.teacherComment || card.teacherOverridden ? "Edit Teacher Mark / Comment" : "Override Mark / Add Teacher Comment"}</summary>
+                          <div class="teacher-override-form">
+                            <div class="teacher-override-row">
+                              <label style="font-size:13px;font-weight:700;">
+                                Teacher Mark (0–${card.marksAvailable}):
+                                <input type="number" min="0" max="${card.marksAvailable}" step="1" value="${card.marks}" data-override-marks="${escapeHtml(card.section)}||${escapeHtml(card.recordId)}" style="width:74px;margin-left:6px;padding:5px 8px;border-radius:8px;border:1.5px solid #cbd5e1;font-weight:700;" />
+                              </label>
+                              <span style="font-size:12px;color:var(--text-muted);">Saves &amp; syncs directly to the pupil&rsquo;s view</span>
+                            </div>
+                            <textarea rows="2" data-override-comment="${escapeHtml(card.section)}||${escapeHtml(card.recordId)}" placeholder="Write a personal comment for ${escapeHtml(inspectedPupil.name)} (e.g. Great example — add 'this means' for the 2nd mark)…">${escapeHtml(card.teacherComment || "")}</textarea>
+                            <div>
+                              <button type="button" class="btn btn-primary btn-sm" data-save-teacher-override="${escapeHtml(card.section)}||${escapeHtml(card.recordId)}">
+                                💾 Save Mark &amp; Comment
+                              </button>
+                            </div>
+                          </div>
+                        </details>
+                      ` : ""}
                     </article>
                   `;
                 }).join("")}
@@ -2838,6 +3077,71 @@
           </section>
           `;
         })() : ""}
+
+        <!-- 1-GLANCE HOMEWORK COMPLETION GRID -->
+        <section class="hw-matrix-card" aria-label="1-Glance Homework Completion Grid">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+            <div>
+              <p class="kicker" style="margin:0;">1-GLANCE HOMEWORK MATRIX</p>
+              <h3 style="margin:2px 0 0 0;font-size:17px;">📅 Class Homework Completion Grid</h3>
+              <p style="margin:3px 0 0 0;font-size:13px;color:var(--text-secondary);">
+                Spot completed, partial, and missing monthly homework at a glance. Tap any pupil name to open their answers.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
+              <select id="hw-matrix-copy-month" style="width:auto;min-width:155px;padding:6px 10px;font-size:13px;">
+                ${(DATA.homeworkMonths || []).map(m => `<option value="${escapeHtml(m)}" ${(state.hwMatrixMonth || DATA.homeworkMonths[0]) === m ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-copy-missing-hw">
+                📋 Copy Missing Names
+              </button>
+            </div>
+          </div>
+
+          <div class="data-table-wrap">
+            <table class="hw-matrix-table">
+              <thead>
+                <tr>
+                  <th>Pupil (${enrichedPupils.length})</th>
+                  ${(DATA.homeworkMonths || []).map(m => {
+                    const mCount = DATA.homework.filter(h => h.month === m).length;
+                    const shortM = m.replace(/\s*20\d{2}/, "");
+                    return `<th title="${escapeHtml(m)} (${mCount} questions)">${escapeHtml(shortM)}<br/><small style="font-weight:500;color:var(--text-muted);">/${mCount} Qs</small></th>`;
+                  }).join("")}
+                </tr>
+              </thead>
+              <tbody>
+                ${enrichedPupils.length === 0 ? `
+                  <tr><td colspan="${(DATA.homeworkMonths || []).length + 1}" style="text-align:center;color:var(--text-muted);padding:14px;">No pupils in this class filter yet.</td></tr>
+                ` : enrichedPupils.map(p => `
+                  <tr>
+                    <td>
+                      <button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:var(--primary);font-weight:700;cursor:pointer;text-decoration:underline;text-align:left;">
+                        ${escapeHtml(p.name)}
+                      </button>
+                      <small style="display:block;color:var(--text-muted);font-size:11px;">${escapeHtml(p.classCode)}</small>
+                    </td>
+                    ${(DATA.homeworkMonths || []).map(m => {
+                      const monthQs = DATA.homework.filter(h => h.month === m);
+                      const monthTotalQ = monthQs.length;
+                      const monthQIds = new Set(monthQs.map(h => h.id));
+                      const pMonthSubs = p.pHw.filter(s => s.month === m || monthQIds.has(s.questionId));
+                      const done = pMonthSubs.length;
+                      if (done === 0) {
+                        return `<td><span class="hw-cell-badge hw-cell-miss">—</span></td>`;
+                      }
+                      const earned = pMonthSubs.reduce((acc, s) => acc + Math.max(0, Math.min(Number(s.marks) || 0, Number(s.marksAvailable) || 0)), 0);
+                      const avail = pMonthSubs.reduce((acc, s) => acc + (Number(s.marksAvailable) || 0), 0);
+                      const pct = avail > 0 ? Math.round((earned / avail) * 100) : 0;
+                      const cls = done >= monthTotalQ ? "hw-cell-full" : "hw-cell-part";
+                      return `<td><span class="hw-cell-badge ${cls}">${done >= monthTotalQ ? "✓ " : ""}${done}/${monthTotalQ} · ${pct}%</span></td>`;
+                    }).join("")}
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         <!-- PUPIL ROSTER TABLE (Exact 6 Original Columns + Action Button) -->
         <div class="data-table-wrap" style="margin-bottom:24px;">
@@ -3057,6 +3361,7 @@
                 <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#f5f3ff;border:1px solid #c4b5fd;font-size:12.5px;font-weight:600;color:#4c1d95;">
                   <span>${escapeHtml(c.name)} (Code: ${escapeHtml(c.code)})</span>
                   <span style="font-size:11.5px;font-weight:500;color:#6d28d9;background:#ede9fe;padding:1px 7px;border-radius:999px;">Added by: ${escapeHtml(addedBy)}</span>
+                  <button type="button" data-copy-class-link="${escapeHtml(c.code)}" data-copy-class-name="${escapeHtml(c.name)}" style="border:none;background:#7c3aed;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;" title="Copy single-class pupil join link">🔗 Copy Pupil Link</button>
                   ${canRemove ? `<button type="button" data-remove-class="${escapeHtml(c.id)}" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:800;padding:0 2px;" title="Remove class">✕</button>` : ""}
                 </span>
               `;
@@ -3243,7 +3548,7 @@
       const utter = new SpeechSynthesisUtterance(chunks[idx]);
       utter.volume = 1;
       utter.pitch = 1;
-      utter.rate = 0.96;
+      utter.rate = Number(state.readSpeed) || 0.96;
       if (voice) {
         utter.voice = voice;
         utter.lang = voice.lang || "en-GB";
@@ -3291,6 +3596,68 @@
     }
   }
 
+  let activeRecognition = null;
+  let activeDictateBtn = null;
+
+  function stopDictation() {
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch {}
+      activeRecognition = null;
+    }
+    if (activeDictateBtn) {
+      activeDictateBtn.classList?.remove("dictating-active");
+      activeDictateBtn.textContent = "🎤 Dictate Answer";
+      activeDictateBtn.setAttribute?.("aria-pressed", "false");
+      activeDictateBtn = null;
+    }
+  }
+
+  function toggleDictation(textareaEl, btn) {
+    if (!textareaEl || textareaEl.disabled) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      alert("Voice dictation works in Chrome, Safari, and Edge. If you are on a phone, you can also tap the microphone icon on your keyboard!");
+      return;
+    }
+    if (activeDictateBtn && activeDictateBtn === btn) {
+      stopDictation();
+      return;
+    }
+    stopDictation();
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "en-GB";
+      rec.interimResults = false;
+      rec.continuous = false;
+      activeRecognition = rec;
+      activeDictateBtn = btn;
+      if (btn) {
+        btn.classList?.add("dictating-active");
+        btn.textContent = "⏹ Listening… (Tap to Stop)";
+        btn.setAttribute?.("aria-pressed", "true");
+      }
+      rec.onresult = evt => {
+        const transcript = Array.from(evt.results || [])
+          .map(r => (r[0] && r[0].transcript) || "")
+          .join(" ")
+          .trim();
+        if (transcript) {
+          const cur = textareaEl.value || "";
+          const sep = cur && !/[\s\n]$/.test(cur) ? " " : "";
+          textareaEl.value = cur + sep + transcript;
+          try {
+            textareaEl.dispatchEvent(new Event("input", { bubbles: true }));
+          } catch {}
+        }
+      };
+      rec.onerror = () => { stopDictation(); };
+      rec.onend = () => { stopDictation(); };
+      rec.start();
+    } catch {
+      stopDictation();
+    }
+  }
+
   function startMiniExam() {
     if (state.examTimerId) clearInterval(state.examTimerId);
     const pool = [...(DATA.questions || [])].sort(() => Math.random() - 0.5);
@@ -3301,10 +3668,73 @@
       picked.push(q);
       totalM += (Number(q.marks) || 1);
     }
+    state.weakQuizMode = false;
+    state.weakQuizFocus = "";
     state.examQuestions = picked;
     state.examAnswers = {};
     state.examResults = null;
     state.examSecondsLeft = 900; // 15 mins
+    state.examRunning = true;
+    state.activeTab = "exam";
+    state.examTimerId = setInterval(() => {
+      if (!state.examRunning) return;
+      state.examSecondsLeft = Math.max(0, state.examSecondsLeft - 1);
+      const el = document.getElementById("exam-timer-display");
+      if (el) {
+        const m = String(Math.floor(state.examSecondsLeft / 60)).padStart(2, "0");
+        const s = String(state.examSecondsLeft % 60).padStart(2, "0");
+        el.textContent = `${m}:${s}`;
+      }
+      if (state.examSecondsLeft === 0) {
+        clearInterval(state.examTimerId);
+        state.examRunning = false;
+      }
+    }, 1000);
+    render();
+  }
+
+  function startWeakestQuiz() {
+    if (state.examTimerId) clearInterval(state.examTimerId);
+    const analytics = computeAnalytics();
+    const myAttempts = getUserAttempts();
+    const weakSubtopics = (analytics.subtopicStats || []).slice(0, 4).map(s => String(s.subtopic || "").toLowerCase());
+    const weakCommands = (analytics.weakestCommands || []).slice(0, 2).map(c => String(c.key || "").toLowerCase());
+    const masteredQIds = new Set(myAttempts.filter(a => (Number(a.percentage) || 0) >= 85).map(a => a.questionId));
+    const strugglingQIds = new Set(myAttempts.filter(a => (Number(a.percentage) || 0) < 70).map(a => a.questionId));
+
+    const scored = (DATA.questions || []).map(q => {
+      let priority = Math.random() * 1.5;
+      const qSub = String(q.subtopic || "").toLowerCase();
+      const qCmd = getQuestionDrillCategory(q);
+      if (strugglingQIds.has(q.id)) priority += 6;
+      const subIdx = weakSubtopics.indexOf(qSub);
+      if (subIdx >= 0) priority += (5 - subIdx);
+      if (weakCommands.includes(qCmd)) priority += 3;
+      if (masteredQIds.has(q.id)) priority -= 4;
+      return { q, priority };
+    }).sort((a, b) => b.priority - a.priority);
+
+    const picked = [];
+    const seenIds = new Set();
+    for (const item of scored) {
+      if (picked.length >= 5) break;
+      if (seenIds.has(item.q.id)) continue;
+      seenIds.add(item.q.id);
+      picked.push(item.q);
+    }
+
+    const focusParts = [];
+    if (analytics.subtopicStats?.[0]) focusParts.push(analytics.subtopicStats[0].subtopic);
+    if (analytics.weakestCommands?.[0]) focusParts.push(`${analytics.weakestCommands[0].label} command word`);
+
+    state.weakQuizMode = true;
+    state.weakQuizFocus = focusParts.length
+      ? `Focusing on your priority areas: ${focusParts.join(" · ")}`
+      : "Smart 5-question cross-topic diagnostic set (complete these so the hub can pinpoint your weakest areas!)";
+    state.examQuestions = picked;
+    state.examAnswers = {};
+    state.examResults = null;
+    state.examSecondsLeft = 1200; // Relaxed 20 mins for targeted revision
     state.examRunning = true;
     state.activeTab = "exam";
     state.examTimerId = setInterval(() => {
@@ -3331,7 +3761,10 @@
           <p class="kicker">TIMED SQA MINI-EXAM SPRINT</p>
           <h2>⏱️ 10-Mark Timed SQA Exam Sprint (15 Minutes)</h2>
           <p style="color:var(--text-secondary);font-size:14px;">Practise real SQA exam timing! You will get a random 10+ mark set of SQA past-paper questions with a 15-minute countdown timer, instant auto-marking, and an estimated SQA Grade Band (A–D).</p>
-          <button type="button" class="btn btn-primary" id="btn-start-mini-exam">⏱️ Start 15-Minute SQA Sprint</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="btn-start-mini-exam">⏱️ Start 15-Minute SQA Sprint</button>
+            <button type="button" class="btn btn-soft" id="btn-new-weakest-quiz">🎯 Fix My Weakest 5 Questions</button>
+          </div>
         </section>
       `;
     }
@@ -3342,18 +3775,26 @@
       <section class="section-panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div>
-            <p class="kicker">TIMED SQA MINI-EXAM SPRINT</p>
-            <h2 style="margin:0;">⏱️ ${totalMarks}-Mark SQA Sprint</h2>
+            <p class="kicker">${state.weakQuizMode ? "PERSONALISED WEAK-AREA REVISION" : "TIMED SQA MINI-EXAM SPRINT"}</p>
+            <h2 style="margin:0;">${state.weakQuizMode ? `🎯 Fix My Weakest ${state.examQuestions.length} Questions (${totalMarks} Marks)` : `⏱️ ${totalMarks}-Mark SQA Sprint`}</h2>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="badge badge-primary" style="font-size:15px;padding:6px 14px;">⏱️ <span id="exam-timer-display">${mins}:${secs}</span></span>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-start-mini-exam">↻ New Sprint</button>
+            ${state.weakQuizMode
+              ? `<button type="button" class="btn btn-outline btn-sm" id="btn-new-weakest-quiz">🎯 New Weakest-5 Set</button>`
+              : `<button type="button" class="btn btn-outline btn-sm" id="btn-start-mini-exam">↻ New Sprint</button>`}
           </div>
         </div>
 
+        ${state.weakQuizMode && state.weakQuizFocus ? `
+          <div class="weak-quiz-banner">
+            <strong>🎯 Smart Revision Plan:</strong> ${escapeHtml(state.weakQuizFocus)}
+          </div>
+        ` : ""}
+
         ${state.examResults ? `
           <div class="feedback-box ${state.examResults.pct >= 70 ? "full-marks" : state.examResults.pct >= 50 ? "partial-marks" : "zero-marks"}" style="margin-bottom:16px;">
-            <h3 style="margin:0 0 6px 0;">SQA Sprint Result: ${state.examResults.earned} / ${state.examResults.total} marks (${state.examResults.pct}%) — Estimated SQA Band: ${state.examResults.grade}</h3>
+            <h3 style="margin:0 0 6px 0;">${state.weakQuizMode ? "Targeted Revision" : "SQA Sprint"} Result: ${state.examResults.earned} / ${state.examResults.total} marks (${state.examResults.pct}%) — Estimated SQA Band: ${state.examResults.grade}</h3>
             <p style="margin:0;font-size:13.5px;">Review your individual SQA model answers below to see how to push into Grade A (70%+).</p>
           </div>
         ` : ""}
@@ -3368,11 +3809,12 @@
                   <div>
                     <span class="badge badge-primary">Q${idx + 1} · ${escapeHtml((q.primaryCommand || "").toUpperCase())}</span>
                     <span class="badge">${q.marks} ${q.marks === 1 ? "mark" : "marks"}</span>
-                    <span class="badge">${escapeHtml(q.topic)}</span>
+                    <span class="badge">${escapeHtml(q.topic)}${q.subtopic ? ` · ${escapeHtml(q.subtopic)}` : ""}</span>
                   </div>
                   <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${idx + 1}. ${q.text} (${q.marks} ${q.marks === 1 ? "mark" : "marks"})`)}">🔊 Read Aloud</button>
                 </div>
                 <h4 style="margin:6px 0 10px 0;font-size:16px;">${escapeHtml(q.text)}</h4>
+                ${renderAnswerToolsRow()}
                 <textarea rows="4" data-exam-input="${escapeHtml(q.id)}" placeholder="Type your SQA exam answer here...">${escapeHtml(ans)}</textarea>
                 ${res ? renderFeedbackCard(res, q) : ""}
               </div>
@@ -3798,6 +4240,7 @@
                     <div style="font-weight:700;font-size:14px;flex:1;">1(${partLetter}) ${escapeHtml(qText)} <span class="badge badge-primary">${qMarks} ${qMarks === 1 ? "mark" : "marks"}</span></div>
                     <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question 1 ${partLetter}. ${qText} (${qMarks} ${qMarks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
                   </div>
+                  ${renderAnswerToolsRow()}
                   <textarea rows="3" data-mock-q="${qKey}" onpaste="return false;" placeholder="Type your SQA answer here..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;">${escapeHtml(state.mockAnswers[qKey] || "")}</textarea>
                   ${res ? `<div style="margin-top:6px;font-size:13px;font-weight:700;color:${res.marks === res.marksAvailable ? "#15803d" : "#b45309"};">Marked: ${res.marks} / ${res.marksAvailable} marks</div>` : ""}
                 </div>
@@ -3823,6 +4266,7 @@
                       <div style="font-weight:700;font-size:14px;flex:1;">${sIdx + 2}(${partLetter}) ${escapeHtml(qText)} <span class="badge badge-primary">${qMarks} ${qMarks === 1 ? "mark" : "marks"}</span></div>
                       <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${sIdx + 2} ${partLetter}. ${qText} (${qMarks} ${qMarks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
                     </div>
+                    ${renderAnswerToolsRow()}
                     <textarea rows="3" data-mock-q="${qKey}" onpaste="return false;" placeholder="Type your SQA answer here..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;">${escapeHtml(state.mockAnswers[qKey] || "")}</textarea>
                     ${res ? `<div style="margin-top:6px;font-size:13px;font-weight:700;color:${res.marks === res.marksAvailable ? "#15803d" : "#b45309"};">Marked: ${res.marks} / ${res.marksAvailable} marks</div>` : ""}
                   </div>
@@ -3888,9 +4332,16 @@
           : state.pupils.filter(p => teacherVisibleClassCodes.has(String(p.classCode || "").toUpperCase())).length)
       : 0;
     const topicsPractisedCount = new Set(getUserAttempts().map(a => a.topic).filter(Boolean)).size;
+    const shellClasses = [
+      "app-shell",
+      state.hubTextSize === "lg" ? "hub-text-lg" : state.hubTextSize === "xl" ? "hub-text-xl" : "",
+      state.hubCreamMode ? "hub-cream-mode" : ""
+    ].filter(Boolean).join(" ");
+    const cloudInfo = getCloudStatusState();
+    const curSpeed = Number(state.readSpeed) || 0.96;
 
     return `
-      <div class="app-shell">
+      <div class="${shellClasses}">
         <header class="top-bar">
           <div class="brand-row">
             <span class="brand-badge">N5 BUSINESS</span>
@@ -3900,6 +4351,10 @@
             </div>
           </div>
           <div class="user-pill-row">
+            <span id="cloud-status-pill" class="${cloudInfo.cls}" role="status" aria-live="polite">${escapeHtml(cloudInfo.text)}</span>
+            <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Cream Tint &amp; Read Aloud Speed">
+              ♿ Reading
+            </button>
             ${!isStandaloneApp ? `
               <button type="button" class="btn btn-primary btn-sm" id="btn-top-install-app" style="background:#7c3aed;">
                 📲 Add App to Phone
@@ -3913,6 +4368,26 @@
             </button>
           </div>
         </header>
+        ${state.showA11yBar ? `
+          <div class="a11y-toolbar no-print" role="toolbar" aria-label="Reading and accessibility controls">
+            <div class="a11y-group">
+              <span class="a11y-label">Text Size:</span>
+              <button type="button" class="a11y-pill ${state.hubTextSize === "md" ? "active" : ""}" data-hub-size="md" aria-pressed="${state.hubTextSize === "md"}">A</button>
+              <button type="button" class="a11y-pill ${state.hubTextSize === "lg" ? "active" : ""}" data-hub-size="lg" aria-pressed="${state.hubTextSize === "lg"}">A+</button>
+              <button type="button" class="a11y-pill ${state.hubTextSize === "xl" ? "active" : ""}" data-hub-size="xl" aria-pressed="${state.hubTextSize === "xl"}">A++</button>
+            </div>
+            <div class="a11y-group">
+              <span class="a11y-label">Overlay:</span>
+              <button type="button" class="a11y-pill ${state.hubCreamMode ? "active" : ""}" id="btn-hub-cream" aria-pressed="${Boolean(state.hubCreamMode)}">🎨 Cream Dyslexia Tint</button>
+            </div>
+            <div class="a11y-group">
+              <span class="a11y-label">Read Aloud Speed:</span>
+              <button type="button" class="a11y-pill ${Math.abs(curSpeed - 0.8) < 0.05 ? "active" : ""}" data-read-speed="0.8">0.8×</button>
+              <button type="button" class="a11y-pill ${Math.abs(curSpeed - 0.96) < 0.06 ? "active" : ""}" data-read-speed="0.96">1×</button>
+              <button type="button" class="a11y-pill ${Math.abs(curSpeed - 1.15) < 0.05 ? "active" : ""}" data-read-speed="1.15">1.15×</button>
+            </div>
+          </div>
+        ` : ""}
         ${state.showTopPhoneModal && !isStandaloneApp ? `
           <div style="margin:12px auto 0;max-width:1180px;padding:12px 16px;background:#f5f3ff;border:1.5px solid #7c3aed;border-radius:12px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
@@ -3983,7 +4458,7 @@
               <button type="button" class="btn btn-soft btn-sm" data-tab="assignment">📋 N5 Assignment</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-launch-mini-exam">⏱️ 10-Mark Sprint</button>
               <button type="button" class="btn btn-primary btn-sm" data-tab="mock" style="background:#4c1d95;border-color:#4c1d95;">📄 70-Mark Mock</button>
-              <button type="button" class="btn btn-outline btn-sm" data-goto-drill="${escapeHtml((analytics.commandStats || []).slice().sort((a,b) => (a.avgPct||0) - (b.avgPct||0))[0]?.key || 'explain')}">🧠 Fix Weakest Area</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-launch-weakest-quiz" style="background:#d97706;border-color:#d97706;">🎯 Fix My Weakest 5</button>
             </div>
 
             ${renderClassLeaderboardCard()}
@@ -4565,7 +5040,7 @@
       });
     });
 
-    // READ ALOUD, TIMED MINI-EXAM & PRINT REPORT EVENTS
+    // READ ALOUD, DICTATION, ACCESSIBILITY, TIMED MINI-EXAM & WEAKEST-5 QUIZ EVENTS
     document.querySelectorAll("[data-read-text]").forEach(btn => {
       btn.addEventListener("click", e => {
         e.stopPropagation?.();
@@ -4573,8 +5048,70 @@
       });
     });
 
+    const findRelatedTextarea = btn => {
+      const row = btn.closest?.(".answer-tools-row");
+      if (row?.nextElementSibling && String(row.nextElementSibling.tagName || "").toUpperCase() === "TEXTAREA") {
+        return row.nextElementSibling;
+      }
+      const parent = row?.parentElement || btn.parentElement?.parentElement;
+      return parent?.querySelector?.("textarea") || null;
+    };
+
+    document.querySelectorAll("[data-dictate-answer]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation?.();
+        const ta = findRelatedTextarea(btn);
+        if (ta) toggleDictation(ta, btn);
+      });
+    });
+
+    document.querySelectorAll("[data-read-my-answer]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation?.();
+        const ta = findRelatedTextarea(btn);
+        const val = String(ta?.value || "").trim();
+        if (!val) {
+          const orig = btn.textContent;
+          btn.textContent = "✏️ Type an answer first";
+          setTimeout(() => { btn.textContent = orig; }, 1800);
+          return;
+        }
+        speakText("Your answer: " + val, btn);
+      });
+    });
+
+    document.getElementById("btn-toggle-a11y")?.addEventListener("click", () => {
+      state.showA11yBar = !state.showA11yBar;
+      render();
+    });
+
+    document.querySelectorAll("[data-hub-size]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.hubTextSize = btn.getAttribute("data-hub-size") || "md";
+        saveLocalState();
+        render();
+      });
+    });
+
+    document.getElementById("btn-hub-cream")?.addEventListener("click", () => {
+      state.hubCreamMode = !state.hubCreamMode;
+      saveLocalState();
+      render();
+    });
+
+    document.querySelectorAll("[data-read-speed]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const spd = parseFloat(btn.getAttribute("data-read-speed") || "0.96");
+        state.readSpeed = Number.isFinite(spd) ? spd : 0.96;
+        saveLocalState();
+        render();
+      });
+    });
+
     document.getElementById("btn-launch-mini-exam")?.addEventListener("click", startMiniExam);
     document.getElementById("btn-start-mini-exam")?.addEventListener("click", startMiniExam);
+    document.getElementById("btn-launch-weakest-quiz")?.addEventListener("click", startWeakestQuiz);
+    document.getElementById("btn-new-weakest-quiz")?.addEventListener("click", startWeakestQuiz);
 
     document.querySelectorAll("[data-exam-input]").forEach(box => {
       box.addEventListener("input", e => {
@@ -4969,13 +5506,16 @@
         alert("Please paste a valid YouTube URL or 11-character YouTube Video ID.");
         return;
       }
-      state.customVideos[lessonTitle] = { videoId: vid, title: `Custom Teacher Video — ${lessonTitle}` };
+      const entry = {
+        lessonTitle,
+        videoId: vid,
+        title: `Custom Teacher Video — ${lessonTitle}`,
+        updatedBy: getCurrentTeacherDisplayName(),
+        updatedAt: Date.now()
+      };
+      state.customVideos[lessonTitle] = entry;
       saveLocalState();
-      fetch("/_api/custom-video", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lessonTitle, videoId: vid })
-      }).catch(() => {});
+      cloudPut("customVideos/" + safeFirebaseKey(lessonTitle), entry);
       render();
     });
 
@@ -5459,6 +5999,128 @@
       render();
     });
 
+    document.querySelectorAll("[data-save-teacher-override]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-save-teacher-override") || "";
+        const [section, recId] = key.split("||");
+        if (!section || !recId) return;
+        const form = btn.closest?.(".teacher-override-form");
+        const marksInput = form?.querySelector?.("[data-override-marks]") ||
+          Array.from(document.querySelectorAll("[data-override-marks]")).find(el => el.getAttribute("data-override-marks") === key);
+        const commentInput = form?.querySelector?.("[data-override-comment]") ||
+          Array.from(document.querySelectorAll("[data-override-comment]")).find(el => el.getAttribute("data-override-comment") === key);
+
+        let collection = null;
+        let cloudPrefix = "";
+        if (section === "homework") {
+          collection = state.homeworkSubmissions;
+          cloudPrefix = "homeworkSubmissions";
+        } else if (section === "cases") {
+          collection = state.caseAttempts;
+          cloudPrefix = "caseAttempts";
+        } else {
+          collection = state.attempts;
+          cloudPrefix = "attempts";
+        }
+        const rec = (collection || []).find(item => item && String(item.id) === String(recId));
+        if (!rec) return;
+
+        const maxMarks = Math.max(1, Number(rec.marksAvailable) || 1);
+        const parsedMark = marksInput ? Number(marksInput.value) : Number(rec.marks);
+        const safeMark = Number.isFinite(parsedMark) ? Math.max(0, Math.min(maxMarks, Math.round(parsedMark))) : (Number(rec.marks) || 0);
+        const commentText = String(commentInput?.value || "").trim();
+
+        rec.marks = safeMark;
+        rec.percentage = Math.round((safeMark / maxMarks) * 100);
+        rec.teacherComment = commentText;
+        rec.teacherReviewedBy = getCurrentTeacherDisplayName();
+        rec.teacherReviewedAt = new Date().toISOString();
+        rec.teacherOverridden = true;
+
+        saveLocalState();
+        cloudPut(`${cloudPrefix}/${safeFirebaseKey(rec.id)}`, rec);
+        render();
+      });
+    });
+
+    document.getElementById("hw-matrix-copy-month")?.addEventListener("change", e => {
+      state.hwMatrixMonth = e.target.value;
+    });
+
+    document.getElementById("btn-copy-missing-hw")?.addEventListener("click", () => {
+      const btn = document.getElementById("btn-copy-missing-hw");
+      const monthSel = document.getElementById("hw-matrix-copy-month");
+      const selectedMonth = monthSel?.value || state.hwMatrixMonth || DATA.homeworkMonths[0] || "";
+      state.hwMatrixMonth = selectedMonth;
+
+      const visibleClasses = getVisibleClassesForTeacher();
+      const visibleClassCodes = new Set(visibleClasses.map(c => String(c.code || "").toUpperCase()));
+      const isOwnerTeacher = Boolean(
+        state.user?.owner ||
+        state.user?.role === "admin" ||
+        (state.user?.name || "").toLowerCase().includes("straub")
+      );
+      const scoped = isOwnerTeacher || (state.user?.assignedClasses || []).includes("ALL")
+        ? state.pupils
+        : state.pupils.filter(p => visibleClassCodes.has(String(p.classCode || "").toUpperCase()));
+      const searchQ = (state.teacherSearchQuery || "").trim().toLowerCase();
+      const targetPupils = scoped.filter(p => {
+        if (state.teacherClassFilter !== "ALL") {
+          const f = String(state.teacherClassFilter || "").toUpperCase();
+          const pc = String(p.classCode || "").toUpperCase();
+          const pn = String(p.className || "").toUpperCase();
+          if (!(pc === f || pn === f || pc.startsWith(f) || f.startsWith(pc) || pn.includes(f))) return false;
+        }
+        return !searchQ || p.name?.toLowerCase().includes(searchQ) || p.classCode?.toLowerCase().includes(searchQ);
+      });
+
+      const monthQs = DATA.homework.filter(h => h.month === selectedMonth);
+      const monthTotalQ = monthQs.length;
+      const monthQIds = new Set(monthQs.map(h => h.id));
+
+      const missingLines = [];
+      targetPupils.forEach(p => {
+        const pHw = state.homeworkSubmissions.filter(s => s.userId === p.userId || s.userName?.toLowerCase() === p.name?.toLowerCase());
+        const done = pHw.filter(s => s.month === selectedMonth || monthQIds.has(s.questionId)).length;
+        if (done < monthTotalQ) {
+          const status = done === 0 ? "Not started" : `${done}/${monthTotalQ} done`;
+          missingLines.push(`- ${p.name} (${p.className || p.classCode}) — ${status}`);
+        }
+      });
+
+      const reportText = missingLines.length
+        ? `Missing ${selectedMonth} Homework (${missingLines.length} ${missingLines.length === 1 ? "pupil" : "pupils"}):\n${missingLines.join("\n")}`
+        : `All ${targetPupils.length} pupils have completed ${selectedMonth} Homework!`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(reportText).then(() => {
+          if (btn) {
+            btn.textContent = `✓ Copied (${missingLines.length})`;
+            setTimeout(() => { btn.textContent = "📋 Copy Missing Names"; }, 2400);
+          }
+        }).catch(() => prompt(`Missing ${selectedMonth} Homework:`, reportText));
+      } else {
+        prompt(`Missing ${selectedMonth} Homework:`, reportText);
+      }
+    });
+
+    document.querySelectorAll("[data-copy-class-link]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const clsCode = btn.getAttribute("data-copy-class-link") || "";
+        const clsName = btn.getAttribute("data-copy-class-name") || clsCode;
+        const base = window.location.href.split("?")[0];
+        const link = `${base}?class=${encodeURIComponent(clsName)}&code=${encodeURIComponent(clsCode)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(() => {
+            btn.textContent = "✓ Copied!";
+            setTimeout(() => { btn.textContent = "🔗 Copy Pupil Link"; }, 2200);
+          }).catch(() => prompt("Copy this pupil join link for " + clsName + ":", link));
+        } else {
+          prompt("Copy this pupil join link for " + clsName + ":", link);
+        }
+      });
+    });
+
     document.querySelectorAll("[data-remove-class]").forEach(btn => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-remove-class");
@@ -5848,7 +6510,21 @@
       state.activeTab = "teacher";
     }
     const urlPupil = (params.get("pupil") || "").trim();
-    const urlCode = (params.get("code") || "").trim().toUpperCase();
+    const urlClassRaw = (params.get("class") || "").trim();
+    const urlCode = (params.get("code") || urlClassRaw || "").trim().toUpperCase();
+    if (urlCode.length >= 2 && !params.has("teacher")) {
+      state.loginCode = urlCode;
+      state.inviteClassLabel = urlClassRaw || urlCode;
+      if (!findValidClassByCode(urlCode) && urlClassRaw) {
+        state.classes.push({
+          id: "cls-" + safeFirebaseKey(urlCode).toLowerCase(),
+          name: urlClassRaw,
+          code: urlCode,
+          aliases: [urlClassRaw.toUpperCase(), urlCode],
+          createdBy: "Mrs Straub"
+        });
+      }
+    }
     if (urlPupil.length >= 2) {
       const ok = applyUrlPupilLogin(urlPupil, urlCode, false);
       if (!ok && !isBlockedCelebrityOrFakeName(urlPupil)) {
@@ -5892,6 +6568,18 @@
   };
   document.addEventListener("visibilitychange", syncOnResume);
   window.addEventListener("pageshow", syncOnResume);
+  window.addEventListener("offline", () => {
+    state.isOnline = false;
+    updateCloudStatusPillInPlace();
+  });
+  window.addEventListener("online", () => {
+    state.isOnline = true;
+    updateCloudStatusPillInPlace();
+    flushPendingCloudQueue().then(flushed => {
+      if (flushed === 0) showCloudSyncToast("✓ Back online");
+      if (!isVideoActiveOnPage()) syncFromServer();
+    });
+  });
   document.addEventListener("click", e => {
     const btn = e.target && e.target.closest && e.target.closest("#btn-sync-cloud-now");
     if (btn) {
