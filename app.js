@@ -756,74 +756,120 @@
       lastActiveAt: new Date().toISOString()
     };
     await cloudPut("pupils/" + safeFirebaseKey(uid), pupilRec);
-    // Also push any recent local attempts for this pupil so teachers see them live
-    const myAtts = (state.attempts || []).filter(a => a.userId === uid || a.userName?.toLowerCase() === state.user.name?.toLowerCase()).slice(0, 25);
+    const matchMe = x => x && (x.userId === uid || x.userName?.toLowerCase() === state.user.name?.toLowerCase());
+    // Also push any recent local attempts, case studies & homework so app & website stay linked
+    const myAtts = (state.attempts || []).filter(matchMe).slice(0, 25);
     for (const att of myAtts) {
       if (att && att.id) await cloudPut("attempts/" + safeFirebaseKey(att.id), att);
     }
+    const myCases = (state.caseAttempts || []).filter(matchMe).slice(0, 25);
+    for (const cs of myCases) {
+      if (cs && cs.id) await cloudPut("caseAttempts/" + safeFirebaseKey(cs.id), cs);
+    }
+    const myHw = (state.homeworkSubmissions || []).filter(matchMe).slice(0, 25);
+    for (const hw of myHw) {
+      if (hw && hw.id) await cloudPut("homeworkSubmissions/" + safeFirebaseKey(hw.id), hw);
+    }
   }
 
-  // Sync with Firebase Realtime Database (and local backend if present)
+  let activeSyncPromise = null;
+  let lastSyncTimestamp = 0;
+
+  // Sync with Firebase Realtime Database (shared across phone app & website)
   async function syncFromServer() {
-    try {
-      const base = await getCloudBaseUrl();
-      if (base) {
-        await syncCurrentPupilToCloud();
-        const res = await fetch(`${base}/.json`, { cache: "no-store" });
-        if (res.ok) {
-          const db = (await res.json()) || {};
-          if (db.classes) state.classes = mergeById(state.classes, db.classes, "code");
-          if (db.teachers) state.teachers = mergeById(state.teachers, db.teachers, "id");
-          if (db.pupils) state.pupils = cleanPupilList(mergeById(state.pupils, db.pupils, "userId"));
-          else state.pupils = cleanPupilList(state.pupils);
-          if (db.attempts) {
-            state.attempts = mergeById(state.attempts, db.attempts, "id")
-              .filter(a => {
-                if (isBlockedCelebrityOrFakeName(a?.userName)) {
-                  if (a?.id) cloudDelete("attempts/" + safeFirebaseKey(a.id));
-                  return false;
+    if (activeSyncPromise) return activeSyncPromise;
+    activeSyncPromise = (async () => {
+      try {
+        const base = await getCloudBaseUrl();
+        if (base) {
+          await syncCurrentPupilToCloud();
+          const res = await fetch(`${base}/.json`, { cache: "no-store" });
+          if (res.ok) {
+            const db = (await res.json()) || {};
+            if (db.classes) state.classes = mergeById(state.classes, db.classes, "code");
+            if (db.teachers) state.teachers = mergeById(state.teachers, db.teachers, "id");
+            if (db.pupils) state.pupils = cleanPupilList(mergeById(state.pupils, db.pupils, "userId"));
+            else state.pupils = cleanPupilList(state.pupils);
+            if (db.attempts) {
+              state.attempts = mergeById(state.attempts, db.attempts, "id")
+                .filter(a => {
+                  if (isBlockedCelebrityOrFakeName(a?.userName)) {
+                    if (a?.id) cloudDelete("attempts/" + safeFirebaseKey(a.id));
+                    return false;
+                  }
+                  return true;
+                })
+                .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+            }
+            if (db.caseAttempts) {
+              state.caseAttempts = mergeById(state.caseAttempts, db.caseAttempts, "id")
+                .filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
+            }
+            if (db.homeworkSubmissions) {
+              state.homeworkSubmissions = mergeById(state.homeworkSubmissions, db.homeworkSubmissions, "id")
+                .filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
+            }
+            if (db.trackingRecords && typeof db.trackingRecords === "object") {
+              const mergedTrack = { ...(state.trackingRecords || {}) };
+              Object.entries(db.trackingRecords).forEach(([k, rec]) => {
+                if (!rec || typeof rec !== "object") return;
+                const normKey = String(rec.name || k).trim().toLowerCase();
+                if (!normKey || isBlockedCelebrityOrFakeName(normKey) || isBlockedCelebrityOrFakeName(rec.name)) return;
+                mergedTrack[normKey] = { ...(mergedTrack[normKey] || {}), ...rec };
+              });
+              state.trackingRecords = mergedTrack;
+            }
+            // Keep active colleague teacher's assigned classes in sync across website & phone app
+            if (state.user && isTeacherUser(state.user) && !state.user.owner) {
+              const tRec = (state.teachers || []).find(
+                t => t.id === state.user.userId || String(t.name || "").trim().toLowerCase() === String(state.user.name || "").trim().toLowerCase()
+              );
+              const myDisp = getCurrentTeacherDisplayName().toLowerCase();
+              const ownCodes = (state.classes || [])
+                .filter(c => String(c.createdBy || "").trim().toLowerCase() === myDisp)
+                .map(c => String(c.code || "").toUpperCase());
+              const mergedAssigned = Array.from(new Set([
+                ...(Array.isArray(state.user.assignedClasses) ? state.user.assignedClasses : []),
+                ...(Array.isArray(tRec?.assignedClasses) ? tRec.assignedClasses : []),
+                ...ownCodes
+              ].filter(Boolean)));
+              state.user.assignedClasses = mergedAssigned;
+            }
+            state.cloudSyncError = "";
+            state.cloudPupilCount = db.pupils ? Object.keys(db.pupils).length : 0;
+            state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+            lastSyncTimestamp = Date.now();
+            saveLocalState();
+            // Never interrupt a pupil or teacher while actively typing in an input/textarea
+            const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+              render();
+            } else {
+              // If typing name on login screen, refresh returning-pupil recognition hint live
+              const hintEl = document.getElementById("pupil-recognition-hint");
+              if (hintEl && !state.user && state.loginName.trim().length >= 2) {
+                const matched = findExistingPupilByName(state.loginName, state.loginCode);
+                if (matched) {
+                  hintEl.style.color = "var(--success)";
+                  hintEl.textContent = `✓ Returning pupil recognised: ${matched.name} (${matched.className || matched.classCode} · Code ${matched.classCode}) — no class code needed!`;
                 }
-                return true;
-              })
-              .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-          }
-          if (db.caseAttempts) {
-            state.caseAttempts = mergeById(state.caseAttempts, db.caseAttempts, "id")
-              .filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
-          }
-          if (db.homeworkSubmissions) {
-            state.homeworkSubmissions = mergeById(state.homeworkSubmissions, db.homeworkSubmissions, "id")
-              .filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
-          }
-          if (db.trackingRecords && typeof db.trackingRecords === "object") {
-            const mergedTrack = { ...(state.trackingRecords || {}), ...db.trackingRecords };
-            Object.keys(mergedTrack).forEach(k => {
-              if (isBlockedCelebrityOrFakeName(k) || isBlockedCelebrityOrFakeName(mergedTrack[k]?.name)) {
-                delete mergedTrack[k];
               }
-            });
-            state.trackingRecords = mergedTrack;
+            }
+          } else if (res.status === 401 || res.status === 403) {
+            state.cloudSyncError = 'Firebase Locked (401 — Test Mode rules expired). Open console.firebase.google.com → n5-business-hub → Realtime Database → Rules, set ".read": true and ".write": true (remove the "now < ..." expiry), click Publish, then click Refresh Live Scores.';
+            const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+              render();
+            }
           }
-          state.cloudSyncError = "";
-          state.cloudPupilCount = db.pupils ? Object.keys(db.pupils).length : 0;
-          state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-          saveLocalState();
-          // Never interrupt a pupil or teacher while actively typing in an input/textarea
-          const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-          if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
-            render();
-          }
-        } else if (res.status === 401 || res.status === 403) {
-          state.cloudSyncError = 'Firebase Locked (401 — Test Mode rules expired). Open console.firebase.google.com → n5-business-hub → Realtime Database → Rules, set ".read": true and ".write": true (remove the "now < ..." expiry), click Publish, then click Refresh Live Scores.';
-          const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-          if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
-            render();
-          }
+        } else if (!state.cloudSyncError) {
+          state.cloudSyncError = "Could not reach Firebase database — check your internet connection or Firebase Realtime Database URL.";
         }
-      } else if (!state.cloudSyncError) {
-        state.cloudSyncError = "Could not reach Firebase database — check your internet connection or Firebase Realtime Database URL.";
-      }
-    } catch {}
+      } catch {}
+    })().finally(() => {
+      activeSyncPromise = null;
+    });
+    return activeSyncPromise;
   }
 
   function escapeHtml(str) {
@@ -961,13 +1007,13 @@
     if (normName.length < 2) return null;
     const code = String(rawCode || "").trim().toUpperCase();
     if (code) {
-      const exact = state.pupils.find(
-        p => p.name.toLowerCase().replace(/\s+/g, " ") === normName &&
-             (p.classCode.toUpperCase() === code || (p.className && p.className.toUpperCase() === code))
+      const exact = (state.pupils || []).find(
+        p => String(p?.name || "").trim().toLowerCase().replace(/\s+/g, " ") === normName &&
+             (String(p?.classCode || "").toUpperCase() === code || (p?.className && String(p.className).toUpperCase() === code))
       );
       if (exact) return exact;
     }
-    return state.pupils.find(p => p.name.toLowerCase().replace(/\s+/g, " ") === normName) || null;
+    return (state.pupils || []).find(p => String(p?.name || "").trim().toLowerCase().replace(/\s+/g, " ") === normName) || null;
   }
 
   function renderLogin() {
@@ -3542,7 +3588,13 @@
         const name = state.loginName.trim();
         const code = state.loginCode.trim().toUpperCase();
         // Private Teacher Access directly from the installed phone app (no teacher buttons shown to pupils)
-        const matchedTeacher = matchTeacherAccount(name, code);
+        let syncedBeforeCheck = false;
+        let matchedTeacher = matchTeacherAccount(name, code);
+        if (!matchedTeacher && code.length >= 3) {
+          await syncFromServer();
+          syncedBeforeCheck = true;
+          matchedTeacher = matchTeacherAccount(name, code);
+        }
         if (matchedTeacher) {
           state.user = matchedTeacher;
           state.teacherUnlocked = true;
@@ -3550,6 +3602,7 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
+          await syncFromServer();
           return render();
         }
         if (name.toLowerCase() === "lee morgan") {
@@ -3569,6 +3622,7 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
+          await syncFromServer();
           return render();
         }
         if (name.toLowerCase() === "craig stephenson") {
@@ -3588,6 +3642,7 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
+          await syncFromServer();
           return render();
         }
         if (name.toLowerCase() === "rebecca" || name.toLowerCase().startsWith("rebecca ")) {
@@ -3608,6 +3663,7 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
+          await syncFromServer();
           return render();
         }
         const nameParts = name.split(/\s+/).filter(Boolean);
@@ -3642,8 +3698,13 @@
           }
         } catch {}
 
-        // Offline / standalone fallback with strict class code validation (4GBM/4GBM1, 4FBM/4FBM2, 4CBM/4CBM3, ABCD, or teacher-added classes)
-        const existingPupil = findExistingPupilByName(name, code);
+        // Sync from Firebase first if pupil isn't cached locally yet (links website & phone app sign-in)
+        let existingPupil = findExistingPupilByName(name, code);
+        if (!existingPupil && !syncedBeforeCheck) {
+          await syncFromServer();
+          syncedBeforeCheck = true;
+          existingPupil = findExistingPupilByName(name, code);
+        }
         if (existingPupil) {
           state.user = { ...existingPupil, role: "user" };
           state.rememberedPupil = state.user;
@@ -3654,8 +3715,9 @@
             return render();
           }
           let matchedClass = findValidClassByCode(code);
-          if (!matchedClass) {
+          if (!matchedClass && !syncedBeforeCheck) {
             await syncFromServer();
+            syncedBeforeCheck = true;
             matchedClass = findValidClassByCode(code);
           }
           if (!matchedClass) {
@@ -3674,11 +3736,10 @@
           state.rememberedPupil = state.user;
           const newPupil = { userId: state.user.userId, name, classCode: finalCode, className: finalClassName, lastActiveAt: new Date().toISOString() };
           state.pupils.push(newPupil);
-          cloudPut("pupils/" + safeFirebaseKey(state.user.userId), newPupil);
           state.loginError = "";
         }
         if (state.user && state.user.role === "user") {
-          cloudPut("pupils/" + safeFirebaseKey(state.user.userId), {
+          await cloudPut("pupils/" + safeFirebaseKey(state.user.userId), {
             userId: state.user.userId,
             name: state.user.name,
             classCode: state.user.classCode,
@@ -3688,14 +3749,16 @@
         }
         saveLocalState();
         render();
+        await syncFromServer();
       });
     }
 
-    document.getElementById("btn-continue-remembered")?.addEventListener("click", () => {
+    document.getElementById("btn-continue-remembered")?.addEventListener("click", async () => {
       if (state.rememberedPupil) {
         state.user = { ...state.rememberedPupil, role: "user" };
         saveLocalState();
         render();
+        await syncFromServer();
       }
     });
 
@@ -3761,7 +3824,11 @@
     });
 
     document.getElementById("btn-teacher-login")?.addEventListener("click", async () => {
-      const matchedTeacher = matchTeacherAccount(state.teacherNameInput, state.teacherPinInput);
+      let matchedTeacher = matchTeacherAccount(state.teacherNameInput, state.teacherPinInput);
+      if (!matchedTeacher) {
+        await syncFromServer();
+        matchedTeacher = matchTeacherAccount(state.teacherNameInput, state.teacherPinInput);
+      }
       if (!matchedTeacher) {
         state.teacherPinError = "Incorrect Teacher Name or PIN. Please enter your Teacher Name and PIN to access the Teacher Dashboard.";
         render();
@@ -3889,6 +3956,7 @@
       render();
     });
 
+    let trackSyncTimers = {};
     document.querySelectorAll("[data-track-key]").forEach(inp => {
       inp.addEventListener("input", e => {
         const key = inp.getAttribute("data-track-key");
@@ -3900,8 +3968,12 @@
         }
         state.trackingRecords[key][field] = e.target.value;
         saveLocalState();
+        clearTimeout(trackSyncTimers[key]);
+        trackSyncTimers[key] = setTimeout(() => {
+          cloudPut("trackingRecords/" + safeFirebaseKey(key), state.trackingRecords[key]);
+        }, 500);
         const st = document.getElementById("tracking-save-status");
-        if (st) st.textContent = "✓ Saved just now";
+        if (st) st.textContent = "✓ Saved & synced";
       });
     });
 
@@ -3912,6 +3984,7 @@
       const key = name.trim().toLowerCase();
       state.trackingRecords = state.trackingRecords || {};
       state.trackingRecords[key] = { ...(state.trackingRecords[key] || {}), name: name.trim(), className: cls.trim() };
+      cloudPut("trackingRecords/" + safeFirebaseKey(key), state.trackingRecords[key]);
       saveLocalState();
       render();
     });
@@ -3965,6 +4038,7 @@
             effort: iEffort >= 0 ? (cols[iEffort] || prev.effort || "") : (prev.effort || ""),
             notes: iNotes >= 0 ? (cols[iNotes] || prev.notes || "") : (prev.notes || "")
           };
+          cloudPut("trackingRecords/" + safeFirebaseKey(key), state.trackingRecords[key]);
           count++;
         }
         saveLocalState();
@@ -4852,6 +4926,58 @@
     });
   }
 
+  let pendingUrlLogin = null;
+  function applyUrlPupilLogin(urlPupil, urlCode, allowError) {
+    if (!urlPupil || urlPupil.length < 2) return false;
+    if (isBlockedCelebrityOrFakeName(urlPupil)) {
+      state.loginError = "Please enter your real First Name and Surname — celebrity, fictional, or joke names are not allowed.";
+      return false;
+    }
+    const matched = findExistingPupilByName(urlPupil, urlCode);
+    if (matched) {
+      state.user = { ...matched, role: "user" };
+      state.rememberedPupil = state.user;
+      state.loginError = "";
+      saveLocalState();
+      return true;
+    }
+    if (urlCode.length >= 2) {
+      const matchedClass = findValidClassByCode(urlCode);
+      if (matchedClass) {
+        const finalCode = String(matchedClass.code || urlCode).toUpperCase();
+        const finalClassName = matchedClass.name || finalCode;
+        state.user = {
+          userId: "pupil-" + urlPupil.toLowerCase().replace(/\s+/g, "-"),
+          name: urlPupil,
+          classCode: finalCode,
+          className: finalClassName,
+          role: "user"
+        };
+        state.rememberedPupil = state.user;
+        if (!state.pupils.some(p => p.userId === state.user.userId)) {
+          state.pupils.push({
+            userId: state.user.userId,
+            name: urlPupil,
+            classCode: finalCode,
+            className: finalClassName,
+            lastActiveAt: new Date().toISOString()
+          });
+        }
+        state.loginError = "";
+        saveLocalState();
+        return true;
+      }
+      state.loginName = urlPupil;
+      state.loginCode = urlCode;
+      if (allowError) {
+        state.loginError = `Class code "${urlCode}" was not recognised. Please check your class code with your teacher (e.g. 4GBM1, 4FBM2, 4CBM3, ABCD, or your teacher's class code).`;
+      }
+      return false;
+    }
+    state.loginName = urlPupil;
+    return false;
+  }
+
   // Support 1-tap launch from Google Classroom / Phone Quick-Login button (?pupil=Name&code=4GBM1) or Private Teacher Link (?teacher=1)
   try {
     const params = new URLSearchParams(window.location.search);
@@ -4860,9 +4986,14 @@
       const tPin = (params.get("tPin") || "").trim().toUpperCase();
       const tClassesRaw = (params.get("tClasses") || "").trim();
       if (tName && tPin) {
-        const assignedClasses = tClassesRaw
+        const existingTeacherRec = (state.teachers || []).find(t => !t.isOwner && String(t.name).toLowerCase() === tName.toLowerCase());
+        const existingCustomOwn = (state.classes || [])
+          .filter(c => String(c.createdBy || "").toLowerCase() === tName.toLowerCase())
+          .map(c => String(c.code).toUpperCase());
+        const urlAssigned = tClassesRaw
           ? tClassesRaw.split(",").map(c => c.trim().toUpperCase()).filter(Boolean)
           : [];
+        const assignedClasses = Array.from(new Set([...(existingTeacherRec?.assignedClasses || []), ...existingCustomOwn, ...urlAssigned]));
         // Ensure assigned classes exist in state.classes
         assignedClasses.forEach(code => {
           if (code !== "ALL" && !state.classes.some(c => String(c.code).toUpperCase() === code)) {
@@ -4963,32 +5094,9 @@
     const urlPupil = (params.get("pupil") || "").trim();
     const urlCode = (params.get("code") || "").trim().toUpperCase();
     if (urlPupil.length >= 2) {
-      if (isBlockedCelebrityOrFakeName(urlPupil)) {
-        state.loginError = "Please enter your real First Name and Surname — celebrity, fictional, or joke names are not allowed.";
-      } else {
-        const matched = findExistingPupilByName(urlPupil, urlCode);
-        if (matched) {
-          state.user = { ...matched, role: "user" };
-          saveLocalState();
-        } else if (urlCode.length >= 2) {
-          const matchedClass = findValidClassByCode(urlCode);
-          if (matchedClass) {
-            state.user = {
-              userId: "pupil-" + urlPupil.toLowerCase().replace(/\s+/g, "-"),
-              name: urlPupil,
-              classCode: String(matchedClass.code || urlCode).toUpperCase(),
-              className: matchedClass.name || urlCode,
-              role: "user"
-            };
-            saveLocalState();
-          } else {
-            state.loginName = urlPupil;
-            state.loginCode = urlCode;
-            state.loginError = `Class code "${urlCode}" was not recognised. Please check your class code with your teacher (e.g. 4GBM1, 4FBM2, 4CBM3, ABCD, or your teacher's class code).`;
-          }
-        } else {
-          state.loginName = urlPupil;
-        }
+      const ok = applyUrlPupilLogin(urlPupil, urlCode, false);
+      if (!ok && !isBlockedCelebrityOrFakeName(urlPupil)) {
+        pendingUrlLogin = { pupil: urlPupil, code: urlCode };
       }
     }
   } catch {}
@@ -5005,12 +5113,28 @@
   state.homeworkSubmissions = (state.homeworkSubmissions || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
   saveLocalState();
   render();
-  syncFromServer();
+  syncFromServer().then(async () => {
+    if (pendingUrlLogin && !state.user) {
+      const { pupil, code } = pendingUrlLogin;
+      pendingUrlLogin = null;
+      if (applyUrlPupilLogin(pupil, code, true)) {
+        await syncCurrentPupilToCloud();
+      }
+      render();
+    }
+  });
   setInterval(() => {
-    if (document.visibilityState === "visible" && state.activeTab === "teacher") {
+    if (document.visibilityState === "visible" && (state.user || state.activeTab === "teacher")) {
       syncFromServer();
     }
   }, 30000);
+  const syncOnResume = () => {
+    if (document.visibilityState === "visible" && Date.now() - lastSyncTimestamp > 5000) {
+      syncFromServer();
+    }
+  };
+  document.addEventListener("visibilitychange", syncOnResume);
+  window.addEventListener("pageshow", syncOnResume);
   document.addEventListener("click", e => {
     const btn = e.target && e.target.closest && e.target.closest("#btn-sync-cloud-now");
     if (btn) {
