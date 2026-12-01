@@ -901,9 +901,10 @@
             state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
             lastSyncTimestamp = Date.now();
             saveLocalState();
-            // Never interrupt a pupil or teacher while actively typing in an input/textarea
+            // Never interrupt a pupil or teacher while actively typing in an input/textarea or watching a video
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+            const watchingVideo = Boolean(state.user) && (state.activeTab === "lessons" || (state.activeTab === "drills" && state.drillShowVideo) || tag === "IFRAME");
+            if (!watchingVideo && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
               render();
             } else {
               // If typing name on login screen, refresh returning-pupil recognition hint live
@@ -919,7 +920,8 @@
           } else if (res.status === 401 || res.status === 403) {
             state.cloudSyncError = 'Firebase Locked (401 — Test Mode rules expired). Open console.firebase.google.com → n5-business-hub → Realtime Database → Rules, set ".read": true and ".write": true (remove the "now < ..." expiry), click Publish, then click Refresh Live Scores.';
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+            const watchingVideo = Boolean(state.user) && (state.activeTab === "lessons" || (state.activeTab === "drills" && state.drillShowVideo) || tag === "IFRAME");
+            if (!watchingVideo && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
               render();
             }
           }
