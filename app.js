@@ -804,10 +804,17 @@
             });
             state.trackingRecords = mergedTrack;
           }
+          state.cloudSyncError = "";
           state.cloudPupilCount = db.pupils ? Object.keys(db.pupils).length : 0;
           state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
           saveLocalState();
           // Never interrupt a pupil or teacher while actively typing in an input/textarea
+          const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+          if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+            render();
+          }
+        } else if (res.status === 401 || res.status === 403) {
+          state.cloudSyncError = 'Firebase Locked (401 — Test Mode rules expired). Open console.firebase.google.com → n5-business-hub → Realtime Database → Rules, set ".read": true and ".write": true (remove the "now < ..." expiry), click Publish, then click Refresh Live Scores.';
           const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
           if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
             render();
