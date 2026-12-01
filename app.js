@@ -286,6 +286,7 @@
       masteredTerms: [],
       assignmentChecklist: {},
       streakData: { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
+      progressUpdatedAt: 0,
       cloudSyncUrl: "",
       customVideos: {}
     };
@@ -306,6 +307,7 @@
         masteredTerms: state.masteredTerms || [],
         assignmentChecklist: state.assignmentChecklist || {},
         streakData: state.streakData || { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
+        progressUpdatedAt: state.progressUpdatedAt || 0,
         cloudSyncUrl: state.cloudSyncUrl || "",
         customVideos: state.customVideos,
         rememberedPupil: state.rememberedPupil
@@ -447,6 +449,7 @@
     assignmentChecklist: saved.assignmentChecklist || {},
     // Daily Revision Streak
     streakData: saved.streakData || { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
+    progressUpdatedAt: saved.progressUpdatedAt || 0,
     // Full 70-Mark Timed SQA Mock Exam
     mockPaper: null,
     mockAnswers: {},
@@ -745,6 +748,46 @@
     return kept;
   }
 
+  let uniqueIdSeq = 0;
+  function makeUniqueId(prefix) {
+    uniqueIdSeq = (uniqueIdSeq + 1) % 10000;
+    return `${prefix}-${Date.now()}-${uniqueIdSeq}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function touchDailyStreak() {
+    const today = new Date().toISOString().slice(0, 10);
+    const cur = state.streakData || { days: 1, lastDate: today };
+    if (cur.lastDate === today) {
+      if (!cur.days || cur.days < 1) state.streakData = { days: 1, lastDate: today };
+      return;
+    }
+    const prevDate = cur.lastDate ? new Date(cur.lastDate + "T00:00:00Z") : null;
+    const todayDate = new Date(today + "T00:00:00Z");
+    const diffDays = prevDate && !Number.isNaN(prevDate.getTime())
+      ? Math.round((todayDate - prevDate) / 86400000)
+      : 0;
+    state.streakData = {
+      days: diffDays === 1 ? (Number(cur.days) || 1) + 1 : 1,
+      lastDate: today
+    };
+    state.progressUpdatedAt = Date.now();
+  }
+
+  async function syncPupilProgressToCloud() {
+    if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
+    const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
+    const updatedAt = state.progressUpdatedAt || Date.now();
+    state.progressUpdatedAt = updatedAt;
+    await cloudPut("pupilProgress/" + safeFirebaseKey(uid), {
+      userId: uid,
+      masteredTerms: state.masteredTerms || [],
+      reviseTerms: state.reviseTerms || [],
+      assignmentChecklist: state.assignmentChecklist || {},
+      streakData: state.streakData || { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
+      updatedAt
+    });
+  }
+
   async function syncCurrentPupilToCloud() {
     if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
     const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
@@ -758,15 +801,15 @@
     await cloudPut("pupils/" + safeFirebaseKey(uid), pupilRec);
     const matchMe = x => x && (x.userId === uid || x.userName?.toLowerCase() === state.user.name?.toLowerCase());
     // Also push any recent local attempts, case studies & homework so app & website stay linked
-    const myAtts = (state.attempts || []).filter(matchMe).slice(0, 25);
+    const myAtts = (state.attempts || []).filter(matchMe).slice(0, 40);
     for (const att of myAtts) {
       if (att && att.id) await cloudPut("attempts/" + safeFirebaseKey(att.id), att);
     }
-    const myCases = (state.caseAttempts || []).filter(matchMe).slice(0, 25);
+    const myCases = (state.caseAttempts || []).filter(matchMe).slice(0, 30);
     for (const cs of myCases) {
       if (cs && cs.id) await cloudPut("caseAttempts/" + safeFirebaseKey(cs.id), cs);
     }
-    const myHw = (state.homeworkSubmissions || []).filter(matchMe).slice(0, 25);
+    const myHw = (state.homeworkSubmissions || []).filter(matchMe).slice(0, 30);
     for (const hw of myHw) {
       if (hw && hw.id) await cloudPut("homeworkSubmissions/" + safeFirebaseKey(hw.id), hw);
     }
@@ -818,6 +861,24 @@
                 mergedTrack[normKey] = { ...(mergedTrack[normKey] || {}), ...rec };
               });
               state.trackingRecords = mergedTrack;
+            }
+            // Sync per-pupil flashcards, assignment checklist & daily streak between phone app & website
+            if (state.user && state.user.role === "user" && !isExcludedPupil(state.user)) {
+              const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
+              const cloudProg = db.pupilProgress && (db.pupilProgress[safeFirebaseKey(uid)] || Object.values(db.pupilProgress).find(p => p && p.userId === uid));
+              const cloudTs = Number(cloudProg?.updatedAt || 0);
+              const localTs = Number(state.progressUpdatedAt || 0);
+              if (cloudProg && cloudTs > localTs) {
+                state.masteredTerms = Array.isArray(cloudProg.masteredTerms) ? cloudProg.masteredTerms : [];
+                state.reviseTerms = Array.isArray(cloudProg.reviseTerms) ? cloudProg.reviseTerms : [];
+                state.assignmentChecklist = (cloudProg.assignmentChecklist && typeof cloudProg.assignmentChecklist === "object") ? cloudProg.assignmentChecklist : {};
+                if (cloudProg.streakData && cloudProg.streakData.lastDate) {
+                  state.streakData = cloudProg.streakData;
+                }
+                state.progressUpdatedAt = cloudTs;
+              } else if (localTs > cloudTs) {
+                syncPupilProgressToCloud();
+              }
             }
             // Keep active colleague teacher's assigned classes in sync across website & phone app
             if (state.user && isTeacherUser(state.user) && !state.user.owner) {
@@ -3511,21 +3572,40 @@
     bindEvents();
   }
 
+  let pupilActivitySyncTimer = null;
+  function schedulePupilActivitySync() {
+    if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
+    clearTimeout(pupilActivitySyncTimer);
+    pupilActivitySyncTimer = setTimeout(() => {
+      if (!state.user || state.user.role !== "user") return;
+      const uid = state.user.userId || ("pupil-" + String(state.user.name || "").toLowerCase().replace(/\s+/g, "-"));
+      cloudPut("pupils/" + safeFirebaseKey(uid), {
+        userId: uid,
+        name: state.user.name,
+        classCode: String(state.user.classCode || "").toUpperCase(),
+        className: state.user.className || state.user.classCode || "",
+        lastActiveAt: new Date().toISOString()
+      });
+      syncPupilProgressToCloud();
+    }, 300);
+  }
+
   function recordAttempt(q, answer, result, mode) {
+    touchDailyStreak();
     const att = {
-      id: "att-" + Date.now(),
+      id: makeUniqueId("att"),
       userId: state.user?.userId || "local-user",
       userName: state.user?.name || "Pupil",
       classCode: state.user?.classCode || "BM4B1",
-      questionId: q.id,
-      topic: q.topic,
-      subtopic: q.subtopic,
-      primaryCommand: q.primaryCommand,
+      questionId: q.id || makeUniqueId("q"),
+      topic: q.topic || "General",
+      subtopic: q.subtopic || q.topic || "Exam Practice",
+      primaryCommand: q.primaryCommand || "describe",
       level: q.computedLevel || q.level || "B",
       mode,
       answer,
       marks: result.marks,
-      marksAvailable: q.marks,
+      marksAvailable: Number(q.marks) || Number(result.marksAvailable) || Number(result.maxMarks) || 1,
       percentage: result.percentage,
       awardedPoints: result.awardedPoints,
       improvements: result.improvements,
@@ -3534,6 +3614,7 @@
     state.attempts.unshift(att);
     saveLocalState();
     cloudPut("attempts/" + safeFirebaseKey(att.id), att);
+    schedulePupilActivitySync();
 
     fetch("/_api/mark-answer", {
       method: "POST",
@@ -3542,7 +3623,7 @@
         userId: att.userId,
         userName: att.userName,
         classCode: att.classCode,
-        questionId: q.id,
+        questionId: att.questionId,
         answer,
         mode
       })
@@ -3848,6 +3929,10 @@
       state.user = null;
       state.teacherUnlocked = false;
       state.teacherPinInput = "";
+      state.masteredTerms = [];
+      state.reviseTerms = [];
+      state.assignmentChecklist = {};
+      state.progressUpdatedAt = 0;
       saveLocalState();
       render();
     });
@@ -4248,9 +4333,12 @@
       if (term && !state.reviseTerms.includes(term)) {
         state.reviseTerms.push(term);
       }
+      touchDailyStreak();
+      state.progressUpdatedAt = Date.now();
       state.flashcardIdx++;
       state.flashcardFlipped = false;
       saveLocalState();
+      syncPupilProgressToCloud();
       render();
     });
 
@@ -4260,10 +4348,14 @@
       const term = activeLesson?.definitions?.[state.flashcardIdx % activeLesson.definitions.length]?.term;
       if (term) {
         state.reviseTerms = state.reviseTerms.filter(t => t !== term);
+        state.masteredTerms = Array.from(new Set([...(state.masteredTerms || []), term]));
       }
+      touchDailyStreak();
+      state.progressUpdatedAt = Date.now();
       state.flashcardIdx++;
       state.flashcardFlipped = false;
       saveLocalState();
+      syncPupilProgressToCloud();
       render();
     });
 
@@ -4442,8 +4534,9 @@
           solution: qObj.solution || qGuidance.map(g => `• ${g} (1)`).join("\n")
         }, ans);
         state.caseResults[key] = res;
+        touchDailyStreak();
         const csAtt = {
-          id: "csatt-" + Date.now(),
+          id: makeUniqueId("csatt"),
           userId: state.user?.userId || "local",
           userName: state.user?.name || "Pupil",
           classCode: state.user?.classCode || "",
@@ -4459,6 +4552,7 @@
         saveLocalState();
         cloudPut("caseAttempts/" + safeFirebaseKey(csAtt.id), csAtt);
         syncCurrentPupilToCloud();
+        syncPupilProgressToCloud();
         render();
       });
     });
@@ -4503,8 +4597,9 @@
           solution: hw.solution || qAccepted.map(p => `• ${p} (1)`).join("\n")
         }, ans);
         state.hwResults[hwId] = res;
+        touchDailyStreak();
         const hwSub = {
-          id: "hwsub-" + Date.now(),
+          id: makeUniqueId("hwsub"),
           userId: state.user?.userId || "local",
           userName: state.user?.name || "Pupil",
           classCode: state.user?.classCode || "",
@@ -4524,6 +4619,7 @@
         saveLocalState();
         cloudPut("homeworkSubmissions/" + safeFirebaseKey(hwSub.id), hwSub);
         syncCurrentPupilToCloud();
+        syncPupilProgressToCloud();
         fetch("/_api/mark-homework", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -4847,9 +4943,12 @@
       if (card) {
         state.masteredTerms = Array.from(new Set([...(state.masteredTerms || []), card.term]));
         state.reviseTerms = (state.reviseTerms || []).filter(t => t !== card.term);
+        touchDailyStreak();
+        state.progressUpdatedAt = Date.now();
         state.flashcardIndex = (state.flashcardIndex + 1) % Math.max(1, all.length);
         state.flashcardFlipped = false;
         saveLocalState();
+        syncPupilProgressToCloud();
         render();
       }
     });
@@ -4860,9 +4959,12 @@
       if (card) {
         state.reviseTerms = Array.from(new Set([...(state.reviseTerms || []), card.term]));
         state.masteredTerms = (state.masteredTerms || []).filter(t => t !== card.term);
+        touchDailyStreak();
+        state.progressUpdatedAt = Date.now();
         state.flashcardIndex = (state.flashcardIndex + 1) % Math.max(1, all.length);
         state.flashcardFlipped = false;
         saveLocalState();
+        syncPupilProgressToCloud();
         render();
       }
     });
@@ -4873,7 +4975,9 @@
         const id = cb.getAttribute("data-assign-check");
         state.assignmentChecklist = state.assignmentChecklist || {};
         state.assignmentChecklist[id] = cb.checked;
+        state.progressUpdatedAt = Date.now();
         saveLocalState();
+        syncPupilProgressToCloud();
         render();
       });
     });
@@ -4898,24 +5002,37 @@
       (state.mockPaper.sec1Questions || []).forEach((q, idx) => {
         const qKey = "s1-" + idx;
         const ans = state.mockAnswers[qKey] || "";
-        const res = markSqaClient({
+        const qNorm = {
           ...q,
+          id: q.id || ("mock-" + qKey),
+          topic: q.topic || "Case Study (Mock Section 1)",
+          subtopic: q.subtopic || (state.mockPaper.sec1Case?.title || "Mock Exam Section 1"),
+          primaryCommand: q.primaryCommand || String(q.text || q.question || q.prompt || "describe").trim().split(/\s+/)[0].toLowerCase(),
           question: q.text || q.question || q.prompt || "",
           markingPoints: q.markingPoints || q.guidance || [],
           marks: q.marks || 2
-        }, ans);
+        };
+        const res = markSqaClient(qNorm, ans);
         details[qKey] = res;
         earned += res.marks;
         total += res.marksAvailable;
+        if (ans.trim()) recordAttempt(qNorm, ans, res, "mock");
       });
       (state.mockPaper.sec2Sections || []).forEach((sec, sIdx) => {
         (sec.questions || []).forEach((q, qIdx) => {
           const qKey = `s2-${sIdx}-${qIdx}`;
           const ans = state.mockAnswers[qKey] || "";
-          const res = markSqaClient(q, ans);
+          const qNorm = {
+            ...q,
+            id: q.id || ("mock-" + qKey),
+            topic: q.topic || sec.topic || "Mock Section 2",
+            subtopic: q.subtopic || sec.topic || "Mock Exam Section 2"
+          };
+          const res = markSqaClient(qNorm, ans);
           details[qKey] = res;
           earned += res.marks;
           total += res.marksAvailable;
+          if (ans.trim()) recordAttempt(qNorm, ans, res, "mock");
         });
       });
       const pct = total > 0 ? Math.round((earned / total) * 100) : 0;
