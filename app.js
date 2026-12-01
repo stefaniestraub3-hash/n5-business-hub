@@ -238,7 +238,10 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.pupils && parsed.pupils.length >= 40) {
+        if (parsed && typeof parsed === "object" && Array.isArray(parsed.classes)) {
+          if (!Array.isArray(parsed.pupils) || !parsed.pupils.length) {
+            parsed.pupils = init.pupils || [];
+          }
           // Automatically upgrade any legacy synthetic placeholder homework or practice records
           const hasLegacyHw = (parsed.homeworkSubmissions || []).some(
             s => String(s.id || "").startsWith("hist-hw-") || String(s.answer || "").startsWith("Submitted homework answer")
@@ -329,10 +332,9 @@
 
   const isTeacherUrl = new URLSearchParams(window.location.search).has("teacher");
 
-  // Clear any legacy cached teacher login (e.g. Mrs Martin) that did not unlock with the new Teacher PIN,
-  // and if the user is opening the pupil link (without ?teacher=1), never auto-open the Teacher session!
+  // Clear any legacy cached teacher login (e.g. Mrs Martin) that did not unlock with the Teacher PIN
   if (saved.user?.role === "admin") {
-    if (!saved.user.pinVerified || !isTeacherUrl) {
+    if (!saved.user.pinVerified) {
       saved.user = null;
     } else if (saved.user.name?.includes("Martin")) {
       saved.user.name = "Mrs Straub (Business Teacher)";
@@ -348,7 +350,8 @@
     );
   }
 
-  const initialUser = isTeacherUrl ? null : (saved.user || null);
+  const hasVerifiedTeacherSession = Boolean(saved.user && isTeacherUser(saved.user) && saved.user.pinVerified);
+  const initialUser = isTeacherUrl ? (hasVerifiedTeacherSession ? saved.user : null) : (saved.user || null);
 
   const state = {
     user: initialUser,
@@ -357,7 +360,7 @@
     loginName: "",
     loginCode: "",
     loginError: "",
-    showTeacherLogin: isTeacherUrl,
+    showTeacherLogin: isTeacherUrl && !hasVerifiedTeacherSession,
     teacherNameInput: "Mrs Straub (Business Teacher)",
     teacherPinInput: "",
     teacherPinError: "",
@@ -430,9 +433,18 @@
 
     // Synced DB collections
     classes: saved.classes,
-    teachers: (saved.teachers && saved.teachers.length)
-      ? saved.teachers
-      : [{ id: "teacher-mrs-straub", name: "Mrs Straub", pin: "2026", isOwner: true, assignedClasses: ["ALL"] }],
+    teachers: (() => {
+      const defaults = [
+        { id: "teacher-mrs-straub", name: "Mrs Straub", pin: "2026", isOwner: true, assignedClasses: ["ALL"] },
+        { id: "teacher-lee-morgan", name: "Lee Morgan", pin: "4C2026", isOwner: false, assignedClasses: ["4CBM", "4CBM3"] },
+        { id: "teacher-craig-stephenson", name: "Craig Stephenson", pin: "CS2026", isOwner: false, assignedClasses: ["ABCD"] },
+        { id: "teacher-rebecca", name: "Rebecca", pin: "RB2026", isOwner: false, assignedClasses: [] }
+      ];
+      const map = new Map();
+      defaults.forEach(t => map.set(t.id, t));
+      (saved.teachers || []).forEach(t => { if (t && t.id) map.set(t.id, t); });
+      return Array.from(map.values());
+    })(),
     pupils: saved.pupils,
     attempts: saved.attempts,
     caseAttempts: saved.caseAttempts,
@@ -464,9 +476,10 @@
     const name = (rawName || "").trim();
     const pin = (rawPin || "").trim().toUpperCase();
     if (!pin) return null;
-    const ownerPins = ["2026", "STRAUB", "N5BM", "TEACHER2026"];
+    const ownerPins = ["2026", "STRAUB", "HBM", "HIGHERBM", "N5BM", "TEACHER2026"];
+    const nameLower = name.toLowerCase();
     // Check Mrs Straub (owner) master PINs
-    if (ownerPins.includes(pin) && (!name || name.toLowerCase().includes("straub") || name.toLowerCase() === "teacher")) {
+    if (ownerPins.includes(pin) && (!name || nameLower.includes("straub") || nameLower.includes("stefanie") || nameLower === "teacher")) {
       const ownerRec = (state.teachers || []).find(t => t.isOwner) || {
         id: "teacher-mrs-straub", name: "Mrs Straub", pin: "2026", isOwner: true, assignedClasses: ["ALL"]
       };
@@ -565,11 +578,22 @@
   ];
   let resolvedCloudBase = "https://n5-business-hub-default-rtdb.firebaseio.com";
 
+  async function fetchWithTimeout(url, opts = {}, ms = 8000) {
+    if (typeof AbortController === "undefined") return fetch(url, opts);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function getCloudBaseUrl() {
     if (resolvedCloudBase) return resolvedCloudBase;
     for (const base of FIREBASE_CANDIDATES) {
       try {
-        const r = await fetch(base + "/.json?shallow=true", { cache: "no-store" });
+        const r = await fetchWithTimeout(base + "/.json?shallow=true", { cache: "no-store" }, 5000);
         if (r.ok) {
           resolvedCloudBase = base;
           state.cloudSyncUrl = base;
@@ -592,11 +616,11 @@
     try {
       const base = await getCloudBaseUrl();
       if (!base) return false;
-      const r = await fetch(`${base}/${path}.json`, {
+      const r = await fetchWithTimeout(`${base}/${path}.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(value)
-      });
+      }, 8000);
       return r.ok;
     } catch {
       return false;
@@ -843,7 +867,7 @@
       try {
         const base = await getCloudBaseUrl();
         if (base) {
-          const res = await fetch(`${base}/.json`, { cache: "no-store" });
+          const res = await fetchWithTimeout(`${base}/.json`, { cache: "no-store" }, 8000);
           if (res.ok) {
             const db = (await res.json()) || {};
             if (db.classes) state.classes = mergeById(state.classes, db.classes, "code");
@@ -969,15 +993,17 @@
             state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
             lastSyncTimestamp = Date.now();
             saveLocalState();
-            // Never interrupt a pupil or teacher while actively typing OR watching an embedded YouTube video!
+            // Never interrupt the login screen, active typing, OR an embedded YouTube video!
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && tag !== "IFRAME" && !isVideoActiveOnPage()) {
+            if (state.user && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && tag !== "IFRAME" && !isVideoActiveOnPage()) {
               render();
-            } else {
-              // If typing name on login screen, refresh returning-pupil recognition hint live
+            } else if (!state.user) {
+              // On login screen, refresh returning-pupil recognition hint live without wiping the form DOM
               const hintEl = document.getElementById("pupil-recognition-hint");
-              if (hintEl && !state.user && state.loginName.trim().length >= 2) {
-                const matched = findExistingPupilByName(state.loginName, state.loginCode);
+              const liveName = (document.getElementById("pupil-name")?.value ?? state.loginName ?? "").trim();
+              const liveCode = (document.getElementById("class-code")?.value ?? state.loginCode ?? "").trim();
+              if (hintEl && liveName.length >= 2) {
+                const matched = findExistingPupilByName(liveName, liveCode);
                 if (matched) {
                   hintEl.style.color = "var(--success)";
                   hintEl.textContent = `✓ Returning pupil recognised: ${matched.name} (${matched.className || matched.classCode} · Code ${matched.classCode}) — no class code needed!`;
@@ -987,7 +1013,7 @@
           } else if (res.status === 401 || res.status === 403) {
             state.cloudSyncError = 'Firebase Locked (401 — Test Mode rules expired). Open console.firebase.google.com → n5-business-hub → Realtime Database → Rules, set ".read": true and ".write": true (remove the "now < ..." expiry), click Publish, then click Refresh Live Scores.';
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
-            if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && tag !== "IFRAME" && !isVideoActiveOnPage()) {
+            if (state.user && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && tag !== "IFRAME" && !isVideoActiveOnPage()) {
               render();
             }
           }
@@ -3727,7 +3753,16 @@
         }
       };
 
+      const syncInputsFromDom = () => {
+        if (nameIn) state.loginName = nameIn.value;
+        if (codeIn) state.loginCode = codeIn.value;
+      };
       nameIn?.addEventListener("input", e => {
+        state.loginName = e.target.value;
+        state.loginError = "";
+        updateRecognitionHint();
+      });
+      nameIn?.addEventListener("change", e => {
         state.loginName = e.target.value;
         state.loginError = "";
         updateRecognitionHint();
@@ -3737,11 +3772,27 @@
         state.loginError = "";
         updateRecognitionHint();
       });
+      codeIn?.addEventListener("change", e => {
+        state.loginCode = e.target.value;
+        state.loginError = "";
+        updateRecognitionHint();
+      });
 
+      let loginSubmitting = false;
       loginForm.addEventListener("submit", async e => {
         e.preventDefault();
-        const name = state.loginName.trim();
-        const code = state.loginCode.trim().toUpperCase();
+        if (loginSubmitting) return;
+        loginSubmitting = true;
+        const submitBtn = loginForm.querySelector('button[type="submit"]');
+        const origBtnText = submitBtn ? submitBtn.textContent : "";
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Signing in…";
+        }
+        try {
+        syncInputsFromDom();
+        const name = (nameIn ? nameIn.value : state.loginName).trim();
+        const code = (codeIn ? codeIn.value : state.loginCode).trim().toUpperCase();
         // Private Teacher Access directly from the installed phone app (no teacher buttons shown to pupils)
         let syncedBeforeCheck = false;
         let matchedTeacher = matchTeacherAccount(name, code);
@@ -3757,8 +3808,9 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
-          await syncFromServer();
-          return render();
+          render();
+          syncFromServer();
+          return;
         }
         if (name.toLowerCase() === "lee morgan") {
           state.user = {
@@ -3777,8 +3829,9 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
-          await syncFromServer();
-          return render();
+          render();
+          syncFromServer();
+          return;
         }
         if (name.toLowerCase() === "craig stephenson") {
           state.user = {
@@ -3797,8 +3850,9 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
-          await syncFromServer();
-          return render();
+          render();
+          syncFromServer();
+          return;
         }
         if (name.toLowerCase() === "rebecca" || name.toLowerCase().startsWith("rebecca ")) {
           const customOwn = (state.classes || []).filter(c => c.createdBy === "Rebecca" || c.createdBy === name).map(c => String(c.code).toUpperCase());
@@ -3818,8 +3872,9 @@
           state.teacherClassFilter = "ALL";
           state.loginError = "";
           saveLocalState();
-          await syncFromServer();
-          return render();
+          render();
+          syncFromServer();
+          return;
         }
         const nameParts = name.split(/\s+/).filter(Boolean);
         if (nameParts.length < 2 || nameParts[0].length < 2 || nameParts[nameParts.length - 1].length < 2) {
@@ -3830,28 +3885,32 @@
           state.loginError = "Please enter your real First Name and Surname — celebrity, fictional, or joke names are not allowed.";
           return render();
         }
-        try {
-          const res = await fetch("/_api/pupil-class-login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, code })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            state.user = data.user;
-            state.rememberedPupil = data.user;
-            state.loginError = "";
-            saveLocalState();
-            await syncFromServer();
-            return render();
-          } else if (res.status === 400) {
-            const errData = await res.json().catch(() => ({}));
-            if (errData.error && !findExistingPupilByName(name, code)) {
-              state.loginError = errData.error;
-              return render();
+        if (!String(window.location.hostname || "").endsWith("github.io")) {
+          try {
+            const res = await fetchWithTimeout("/_api/pupil-class-login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name, code })
+            }, 2500);
+            if (res.ok) {
+              const data = await res.json();
+              state.user = data.user;
+              state.rememberedPupil = data.user;
+              state.loginError = "";
+              hasSyncedCloudProgress = false;
+              saveLocalState();
+              render();
+              syncFromServer();
+              return;
+            } else if (res.status === 400) {
+              const errData = await res.json().catch(() => ({}));
+              if (errData.error && !findExistingPupilByName(name, code)) {
+                state.loginError = errData.error;
+                return render();
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
 
         // Sync from Firebase first if pupil isn't cached locally yet (links website & phone app sign-in)
         let existingPupil = findExistingPupilByName(name, code);
@@ -3905,7 +3964,14 @@
         hasSyncedCloudProgress = false;
         saveLocalState();
         render();
-        await syncFromServer();
+        syncFromServer();
+        } finally {
+          loginSubmitting = false;
+          if (submitBtn && document.body?.contains?.(submitBtn)) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origBtnText || "Enter Revision Hub (Pupil)";
+          }
+        }
       });
     }
 
@@ -3915,7 +3981,7 @@
         hasSyncedCloudProgress = false;
         saveLocalState();
         render();
-        await syncFromServer();
+        syncFromServer();
       }
     });
 
@@ -3964,46 +4030,84 @@
       });
     });
 
-    document.getElementById("teacher-name-field")?.addEventListener("input", e => {
+    const teacherNameEl = document.getElementById("teacher-name-field");
+    const teacherPinEl = document.getElementById("teacher-pin-field");
+    teacherNameEl?.addEventListener("input", e => {
       state.teacherNameInput = e.target.value;
     });
-
-    document.getElementById("teacher-pin-field")?.addEventListener("input", e => {
-      state.teacherPinInput = e.target.value;
-      state.teacherPinError = "";
+    teacherNameEl?.addEventListener("change", e => {
+      state.teacherNameInput = e.target.value;
     });
-
-    document.getElementById("teacher-pin-field")?.addEventListener("keydown", e => {
+    teacherNameEl?.addEventListener("keydown", e => {
       if (e.key === "Enter") {
         e.preventDefault();
         document.getElementById("btn-teacher-login")?.click();
       }
     });
 
-    document.getElementById("btn-teacher-login")?.addEventListener("click", async () => {
-      let matchedTeacher = matchTeacherAccount(state.teacherNameInput, state.teacherPinInput);
-      if (!matchedTeacher) {
-        await syncFromServer();
-        matchedTeacher = matchTeacherAccount(state.teacherNameInput, state.teacherPinInput);
-      }
-      if (!matchedTeacher) {
-        state.teacherPinError = "Incorrect Teacher Name or PIN. Please enter your Teacher Name and PIN to access the Teacher Dashboard.";
-        render();
-        return;
-      }
+    teacherPinEl?.addEventListener("input", e => {
+      state.teacherPinInput = e.target.value;
       state.teacherPinError = "";
-      state.teacherUnlocked = true;
-      state.user = matchedTeacher;
-      state.teacherClassFilter = "ALL";
-      state.activeTab = "teacher";
-      saveLocalState();
-      await syncFromServer();
-      render();
+    });
+    teacherPinEl?.addEventListener("change", e => {
+      state.teacherPinInput = e.target.value;
+      state.teacherPinError = "";
+    });
+
+    teacherPinEl?.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("btn-teacher-login")?.click();
+      }
+    });
+
+    let teacherSubmitting = false;
+    document.getElementById("btn-teacher-login")?.addEventListener("click", async () => {
+      if (teacherSubmitting) return;
+      teacherSubmitting = true;
+      const tBtn = document.getElementById("btn-teacher-login");
+      const origTBtn = tBtn ? tBtn.textContent : "";
+      if (tBtn) {
+        tBtn.disabled = true;
+        tBtn.textContent = "Unlocking…";
+      }
+      try {
+        const liveTeacherName = (teacherNameEl ? teacherNameEl.value : state.teacherNameInput) || "";
+        const liveTeacherPin = (teacherPinEl ? teacherPinEl.value : state.teacherPinInput) || "";
+        state.teacherNameInput = liveTeacherName;
+        state.teacherPinInput = liveTeacherPin;
+        let matchedTeacher = matchTeacherAccount(liveTeacherName, liveTeacherPin);
+        if (!matchedTeacher) {
+          await syncFromServer();
+          matchedTeacher = matchTeacherAccount(liveTeacherName, liveTeacherPin);
+        }
+        if (!matchedTeacher) {
+          state.teacherPinError = "Incorrect Teacher Name or PIN. Please enter your Teacher Name and PIN to access the Teacher Dashboard.";
+          render();
+          return;
+        }
+        state.teacherPinError = "";
+        state.showTeacherLogin = false;
+        state.teacherUnlocked = true;
+        state.user = matchedTeacher;
+        state.teacherClassFilter = "ALL";
+        state.activeTab = "teacher";
+        saveLocalState();
+        render();
+        syncFromServer();
+      } finally {
+        teacherSubmitting = false;
+        if (tBtn && document.body?.contains?.(tBtn)) {
+          tBtn.disabled = false;
+          tBtn.textContent = origTBtn || "🎓 Unlock Teacher Dashboard";
+        }
+      }
     });
 
     document.getElementById("btn-logout")?.addEventListener("click", () => {
       state.user = null;
       state.activeTab = "dashboard";
+      state.showTeacherLogin = isTeacherUrl;
       state.teacherUnlocked = false;
       state.teacherPinInput = "";
       state.masteredTerms = [];
@@ -5243,14 +5347,23 @@
         state.teacherUnlocked = true;
         state.teacherClassFilter = "ALL";
         state.activeTab = "teacher";
+      } else if (state.user && isTeacherUser(state.user) && state.user.pinVerified) {
+        state.showTeacherLogin = false;
+        state.teacherUnlocked = true;
+        state.activeTab = "teacher";
       } else {
         state.showTeacherLogin = true;
         state.user = null;
       }
       saveLocalState();
     } else if (state.user?.role === "admin") {
-      state.user = null;
-      saveLocalState();
+      if (state.user.pinVerified) {
+        state.teacherUnlocked = true;
+        state.activeTab = "teacher";
+      } else {
+        state.user = null;
+        saveLocalState();
+      }
     } else if (state.user && (state.user.name || "").trim().toLowerCase() === "lee morgan") {
       const customOwn = (state.classes || []).filter(c => c.createdBy === "Lee Morgan").map(c => String(c.code).toUpperCase());
       state.user = {
