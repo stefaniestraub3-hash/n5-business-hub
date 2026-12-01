@@ -295,7 +295,8 @@
       hubTextSize: "md",
       hubCreamMode: false,
       readSpeed: 0.96,
-      pendingCloudQueue: []
+      pendingCloudQueue: [],
+      hwDraftsByPupil: {}
     };
   }
 
@@ -321,7 +322,8 @@
         hubTextSize: state.hubTextSize || "md",
         hubCreamMode: Boolean(state.hubCreamMode),
         readSpeed: Number(state.readSpeed) || 0.96,
-        pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : []
+        pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : [],
+        hwDraftsByPupil: state.hwDraftsByPupil || {}
       }));
     } catch {}
   }
@@ -440,6 +442,7 @@
     // Homework state
     activeHwMonth: DATA.homeworkMonths[0] || "October 2026",
     hwAnswers: {},
+    hwDraftsByPupil: saved.hwDraftsByPupil && typeof saved.hwDraftsByPupil === "object" ? saved.hwDraftsByPupil : {},
     hwResults: {},
     hwEmptyErrors: {},
 
@@ -704,6 +707,8 @@
     }
   }
 
+  const inFlightCloudPuts = new Set();
+
   async function cloudPut(path, value, opts = {}) {
     const online = typeof navigator !== "undefined" ? navigator.onLine !== false : state.isOnline !== false;
     state.isOnline = online;
@@ -711,27 +716,44 @@
       if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
       return false;
     }
-    try {
-      const base = await getCloudBaseUrl();
-      if (!base) {
+    const p = (async () => {
+      try {
+        const base = await getCloudBaseUrl();
+        if (!base) {
+          if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
+          return false;
+        }
+        const r = await fetchWithTimeout(`${base}/${path}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(value)
+        }, 8000);
+        if (r.ok) {
+          removePendingCloudPut(path);
+          return true;
+        }
+        if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
+        return false;
+      } catch {
         if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
         return false;
       }
-      const r = await fetchWithTimeout(`${base}/${path}.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(value)
-      }, 8000);
-      if (r.ok) {
-        removePendingCloudPut(path);
-        return true;
-      }
-      if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
-      return false;
-    } catch {
-      if (!opts.fromQueue) enqueuePendingCloudPut(path, value);
-      return false;
-    }
+    })();
+    inFlightCloudPuts.add(p);
+    p.finally(() => inFlightCloudPuts.delete(p));
+    return p;
+  }
+
+  async function waitForPendingCloudSaves(maxMs = 2500) {
+    try {
+      const work = (async () => {
+        if (inFlightCloudPuts.size > 0) {
+          await Promise.allSettled(Array.from(inFlightCloudPuts));
+        }
+        await flushPendingCloudQueue();
+      })();
+      await Promise.race([work, new Promise(res => setTimeout(res, maxMs))]);
+    } catch {}
   }
 
   let flushingQueuePromise = null;
@@ -934,6 +956,52 @@
   }
 
   let hasSyncedCloudProgress = false;
+  let hwDraftSyncTimer = null;
+
+  function getPupilDraftKey(user = state.user) {
+    if (!user) return "";
+    return normalizeNameForCheck(user.name) || String(user.userId || "").trim().toLowerCase();
+  }
+
+  function getPupilHwDrafts(user = state.user) {
+    const key = getPupilDraftKey(user);
+    if (!key) return {};
+    const store = state.hwDraftsByPupil && typeof state.hwDraftsByPupil === "object" ? state.hwDraftsByPupil : {};
+    return (store[key] && typeof store[key] === "object") ? store[key] : {};
+  }
+
+  function setPupilHwDraft(hwId, text) {
+    if (!hwId) return;
+    state.hwAnswers[hwId] = text;
+    const key = getPupilDraftKey();
+    if (!key) return;
+    state.hwDraftsByPupil = state.hwDraftsByPupil || {};
+    state.hwDraftsByPupil[key] = state.hwDraftsByPupil[key] || {};
+    if (String(text || "").trim()) {
+      state.hwDraftsByPupil[key][hwId] = text;
+    } else {
+      delete state.hwDraftsByPupil[key][hwId];
+    }
+    state.progressUpdatedAt = Date.now();
+    saveLocalState();
+    if (hwDraftSyncTimer) clearTimeout(hwDraftSyncTimer);
+    hwDraftSyncTimer = setTimeout(() => {
+      syncPupilProgressToCloud(true);
+    }, 1200);
+  }
+
+  function clearPupilHwDraft(hwId) {
+    if (!hwId) return;
+    delete state.hwAnswers[hwId];
+    const key = getPupilDraftKey();
+    if (key && state.hwDraftsByPupil?.[key]) {
+      delete state.hwDraftsByPupil[key][hwId];
+    }
+  }
+
+  function restorePupilHwDrafts() {
+    state.hwAnswers = { ...getPupilHwDrafts() };
+  }
 
   async function syncPupilProgressToCloud(force = false) {
     if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
@@ -947,6 +1015,7 @@
       masteredTerms: state.masteredTerms || [],
       reviseTerms: state.reviseTerms || [],
       assignmentChecklist: state.assignmentChecklist || {},
+      hwDrafts: getPupilHwDrafts(),
       streakData: state.streakData || { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
       updatedAt
     });
@@ -1091,6 +1160,14 @@
                   Object.entries(state.assignmentChecklist || {}).forEach(([k, v]) => {
                     if (v) mergedChecklist[k] = true;
                   });
+                  const draftKey = getPupilDraftKey();
+                  const localDrafts = getPupilHwDrafts();
+                  const cloudDrafts = (cloudProg.hwDrafts && typeof cloudProg.hwDrafts === "object") ? cloudProg.hwDrafts : {};
+                  const submittedHwIds = new Set(getUserHwSubmissions().map(s => s.questionId));
+                  const mergedDrafts = {};
+                  Object.entries({ ...cloudDrafts, ...localDrafts }).forEach(([k, v]) => {
+                    if (!submittedHwIds.has(k) && String(v || "").trim()) mergedDrafts[k] = v;
+                  });
                   const cStreak = cloudProg.streakData || {};
                   const lStreak = state.streakData || {};
                   let mergedStreak = cStreak.lastDate ? { ...cStreak } : { ...lStreak };
@@ -1103,11 +1180,19 @@
                     mergedMastered.length > (cloudProg.masteredTerms?.length || 0) ||
                     mergedRevise.length > (cloudProg.reviseTerms?.length || 0) ||
                     Object.keys(mergedChecklist).filter(k => mergedChecklist[k]).length > Object.keys(cloudProg.assignmentChecklist || {}).filter(k => cloudProg.assignmentChecklist[k]).length ||
+                    Object.keys(mergedDrafts).some(k => mergedDrafts[k] !== cloudDrafts[k]) ||
                     (mergedStreak.lastDate && mergedStreak.lastDate > (cStreak.lastDate || "")) ||
                     (Number(mergedStreak.days) || 0) > (Number(cStreak.days) || 0);
                   state.masteredTerms = mergedMastered;
                   state.reviseTerms = mergedRevise;
                   state.assignmentChecklist = mergedChecklist;
+                  if (draftKey) {
+                    state.hwDraftsByPupil = state.hwDraftsByPupil || {};
+                    state.hwDraftsByPupil[draftKey] = mergedDrafts;
+                    Object.entries(mergedDrafts).forEach(([k, v]) => {
+                      if (!String(state.hwAnswers[k] || "").trim()) state.hwAnswers[k] = v;
+                    });
+                  }
                   if (mergedStreak.lastDate) state.streakData = mergedStreak;
                   state.progressUpdatedAt = hadLocalAdditions ? Math.max(Date.now(), cloudTs + 1) : Math.max(cloudTs, localTs);
                   hasSyncedCloudProgress = true;
@@ -1116,6 +1201,21 @@
                   state.masteredTerms = Array.isArray(cloudProg.masteredTerms) ? cloudProg.masteredTerms : [];
                   state.reviseTerms = Array.isArray(cloudProg.reviseTerms) ? cloudProg.reviseTerms : [];
                   state.assignmentChecklist = (cloudProg.assignmentChecklist && typeof cloudProg.assignmentChecklist === "object") ? cloudProg.assignmentChecklist : {};
+                  if (cloudProg.hwDrafts && typeof cloudProg.hwDrafts === "object") {
+                    const draftKey = getPupilDraftKey();
+                    const submittedHwIds = new Set(getUserHwSubmissions().map(s => s.questionId));
+                    const nextDrafts = {};
+                    Object.entries(cloudProg.hwDrafts).forEach(([k, v]) => {
+                      if (!submittedHwIds.has(k) && String(v || "").trim()) nextDrafts[k] = v;
+                    });
+                    if (draftKey) {
+                      state.hwDraftsByPupil = state.hwDraftsByPupil || {};
+                      state.hwDraftsByPupil[draftKey] = nextDrafts;
+                      Object.entries(nextDrafts).forEach(([k, v]) => {
+                        if (!String(state.hwAnswers[k] || "").trim()) state.hwAnswers[k] = v;
+                      });
+                    }
+                  }
                   if (cloudProg.streakData && cloudProg.streakData.lastDate) {
                     state.streakData = cloudProg.streakData;
                   }
@@ -1125,7 +1225,7 @@
                 }
               } else {
                 hasSyncedCloudProgress = true;
-                if (localTs > 0 || (state.masteredTerms || []).length || (state.reviseTerms || []).length || Object.values(state.assignmentChecklist || {}).some(Boolean)) {
+                if (localTs > 0 || (state.masteredTerms || []).length || (state.reviseTerms || []).length || Object.values(state.assignmentChecklist || {}).some(Boolean) || Object.keys(getPupilHwDrafts()).length > 0) {
                   syncPupilProgressToCloud(true);
                 }
               }
@@ -1202,23 +1302,38 @@
     return m ? m[1] : null;
   }
 
+  function getCanonicalClassCode(rawCode) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code) return "";
+    const matched = findValidClassByCode(code);
+    return matched ? String(matched.code || code).trim().toUpperCase() : code;
+  }
+
+  function doesRecordBelongToPupil(rec, user = state.user) {
+    if (!rec || !user) return false;
+    const uId = String(user.userId || "").trim().toLowerCase();
+    const rId = String(rec.userId || "").trim().toLowerCase();
+    if (uId && rId && uId === rId) return true;
+    const uName = normalizeNameForCheck(user.name);
+    const rName = normalizeNameForCheck(rec.userName || rec.name);
+    if (!uName || !rName || uName !== rName) return false;
+    const uCls = getCanonicalClassCode(user.classCode || user.className);
+    const rCls = getCanonicalClassCode(rec.classCode || rec.className);
+    if (!uCls || !rCls || uCls === rCls) return true;
+    const sameNamePupils = (state.pupils || []).filter(p => normalizeNameForCheck(p?.name) === uName);
+    const distinctClasses = new Set(sameNamePupils.map(p => getCanonicalClassCode(p?.classCode || p?.className)).filter(Boolean));
+    return distinctClasses.size <= 1;
+  }
+
   function getUserAttempts() {
     if (!state.user) return [];
     if (state.user.role === "admin") return state.attempts;
-    const normName = String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, " ");
-    const normCode = String(state.user.classCode || "").trim().toUpperCase();
-    return state.attempts.filter(
-      a => a.userId === state.user.userId || (String(a.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normName && (!normCode || String(a.classCode || "").trim().toUpperCase() === normCode))
-    );
+    return (state.attempts || []).filter(a => doesRecordBelongToPupil(a, state.user));
   }
 
   function getUserHwSubmissions() {
     if (!state.user) return [];
-    const normName = String(state.user.name || "").trim().toLowerCase().replace(/\s+/g, " ");
-    const normCode = String(state.user.classCode || "").trim().toUpperCase();
-    return state.homeworkSubmissions.filter(
-      s => s.userId === state.user.userId || (String(s.userName || "").trim().toLowerCase().replace(/\s+/g, " ") === normName && (!normCode || String(s.classCode || "").trim().toUpperCase() === normCode))
-    );
+    return (state.homeworkSubmissions || []).filter(s => doesRecordBelongToPupil(s, state.user));
   }
 
   // Helper: map question to drill category
@@ -1322,17 +1437,17 @@
   }
 
   function findExistingPupilByName(rawName, rawCode = "") {
-    const normName = String(rawName || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const normName = normalizeNameForCheck(rawName);
     if (normName.length < 2) return null;
-    const code = String(rawCode || "").trim().toUpperCase();
+    const code = getCanonicalClassCode(rawCode);
     if (code) {
       const exact = (state.pupils || []).find(
-        p => String(p?.name || "").trim().toLowerCase().replace(/\s+/g, " ") === normName &&
-             (String(p?.classCode || "").toUpperCase() === code || (p?.className && String(p.className).toUpperCase() === code))
+        p => normalizeNameForCheck(p?.name) === normName &&
+             (getCanonicalClassCode(p?.classCode) === code || getCanonicalClassCode(p?.className) === code)
       );
       if (exact) return exact;
     }
-    return (state.pupils || []).find(p => String(p?.name || "").trim().toLowerCase().replace(/\s+/g, " ") === normName) || null;
+    return (state.pupils || []).find(p => normalizeNameForCheck(p?.name) === normName) || null;
   }
 
   function renderLogin() {
@@ -2408,9 +2523,25 @@
 
   function renderHomeworkTab() {
     const subs = getUserHwSubmissions();
+    const myDrafts = getPupilHwDrafts();
+    const pendingPaths = new Set((state.pendingCloudQueue || []).map(i => i?.path));
     const monthQuestions = DATA.homework.filter(h => h.month === state.activeHwMonth);
     const monthTotalMarks = monthQuestions.reduce((s, h) => s + (Number(h.marks) || 0), 0);
     const monthDeadline = monthQuestions[0]?.deadline || "";
+    const totalHwQs = DATA.homework.length || 35;
+    const findBestSub = hwId => {
+      const matches = subs.filter(s => s.questionId === hwId);
+      if (!matches.length) return null;
+      return matches.slice().sort((a, b) => {
+        if (Boolean(b.teacherOverridden) !== Boolean(a.teacherOverridden)) return b.teacherOverridden ? 1 : -1;
+        return new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0);
+      })[0];
+    };
+    const draftCountInMonth = monthQuestions.filter(hw => {
+      if (findBestSub(hw.id)) return false;
+      const d = state.hwAnswers[hw.id] ?? myDrafts[hw.id] ?? "";
+      return String(d).trim().length > 0;
+    }).length;
 
     return `
       <section class="section-panel">
@@ -2418,9 +2549,19 @@
           <div>
             <p class="kicker">HOMEWORK BOOKLET 2026–27</p>
             <h2 style="margin-bottom:4px;">Monthly Homework — Self Marking</h2>
-            <p style="margin:0;font-size:13.5px;color:var(--text-secondary);">The 35 questions below match your supplied homework booklet. Answer from memory, submit each response, then use feedback based on the supplied solution booklet.</p>
+            <p style="margin:0;font-size:13.5px;color:var(--text-secondary);">The 35 questions below match your supplied homework booklet. Your typed drafts auto-save as you write — tap <strong>Mark My Homework</strong> to submit and lock each answer to your record.</p>
           </div>
           <span class="badge badge-primary">35 questions · 79 marks</span>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 14px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;margin-bottom:12px;font-size:13px;color:#14532d;">
+          <div>
+            <strong>☁️ Auto-Save Active:</strong> ${subs.length} of ${totalHwQs} homework ${subs.length === 1 ? "question" : "questions"} submitted &amp; saved${Object.keys(myDrafts).length ? ` · ${Object.keys(myDrafts).length} draft${Object.keys(myDrafts).length === 1 ? "" : "s"} auto-saved` : ""}.
+            ${state.cloudLastSynced ? `<span style="color:#166534;">(Last cloud sync: ${escapeHtml(state.cloudLastSynced)})</span>` : ""}
+          </div>
+          <button type="button" class="btn btn-outline btn-sm no-print" id="btn-refresh-hw-cloud" style="background:#fff;border-color:#86efac;color:#166534;">
+            🔄 Refresh Saved Work
+          </button>
         </div>
 
         ${renderMonthlyHomeworkSummaryTable(subs)}
@@ -2445,8 +2586,10 @@
 
         <div style="display:flex;flex-direction:column;gap:14px;">
           ${monthQuestions.map(hw => {
-            const existingSub = subs.find(s => s.questionId === hw.id);
-            const ans = existingSub ? existingSub.answer : (state.hwAnswers[hw.id] || "");
+            const existingSub = findBestSub(hw.id);
+            const draftVal = state.hwAnswers[hw.id] !== undefined ? state.hwAnswers[hw.id] : (myDrafts[hw.id] || "");
+            const ans = existingSub ? existingSub.answer : draftVal;
+            const isPendingCloud = existingSub && pendingPaths.has("homeworkSubmissions/" + safeFirebaseKey(existingSub.id));
             const qText = hw.text || hw.question || "";
             const qAccepted = hw.acceptedPoints || hw.points || [];
             const res = state.hwResults[hw.id] || (existingSub ? {
@@ -2468,7 +2611,9 @@
                     <span class="badge">${hw.marks} marks</span>
                     ${hw.year || hw.ref ? `<span class="badge">${escapeHtml(String(hw.year || ""))} ${escapeHtml(hw.ref || "")} ${hw.slide ? `· Slide ${hw.slide}` : ""}</span>` : ""}
                   </div>
-                  ${existingSub ? `<span class="badge badge-success">✓ Submitted — Answer Locked (${existingSub.marks}/${hw.marks})</span>` : ""}
+                  ${existingSub
+                    ? `<span class="badge badge-success">✓ Submitted (${existingSub.marks}/${hw.marks}) · ${isPendingCloud ? "💾 Saved on Device (Syncing…)" : "☁️ Saved to Cloud"}</span>`
+                    : (String(draftVal || "").trim() ? `<span class="badge badge-warning">💾 Draft Auto-Saved — Tap Submit Below</span>` : "")}
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0;">
                   <h4 style="margin:0;font-size:16.5px;flex:1;">${escapeHtml(qText)}</h4>
@@ -2490,13 +2635,14 @@
                   rows="4"
                   data-hw-input="${escapeHtml(hw.id)}"
                   ${existingSub ? "disabled" : ""}
-                  placeholder="Type your homework answer here…"
+                  placeholder="Type your homework answer here (auto-saves as you type)…"
                 >${escapeHtml(ans)}</textarea>
                 ${!existingSub ? `
-                  <div style="margin-top:8px;">
+                  <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <button type="button" class="btn btn-primary btn-sm" data-submit-hw="${escapeHtml(hw.id)}">
-                      ✓ Mark My Homework
+                      ✓ Mark &amp; Save My Homework
                     </button>
+                    <span style="font-size:12px;color:var(--text-muted);">Tap when finished to mark and save permanently</span>
                   </div>
                   ${state.hwEmptyErrors?.[hw.id] ? `
                     <div style="margin-top:8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;font-size:13px;font-weight:600;">
@@ -2510,6 +2656,14 @@
             `;
           }).join("")}
         </div>
+
+        ${draftCountInMonth > 0 ? `
+          <div style="margin-top:16px;" class="no-print">
+            <button type="button" class="btn btn-primary" id="btn-submit-all-hw" style="width:100%;padding:13px;font-size:15px;">
+              ✓ Submit &amp; Save All ${draftCountInMonth} Typed ${draftCountInMonth === 1 ? "Answer" : "Answers"} in ${escapeHtml(state.activeHwMonth)}
+            </button>
+          </div>
+        ` : ""}
       </section>
     `;
   }
@@ -4819,6 +4973,7 @@
           });
         }
         hasSyncedCloudProgress = false;
+        restorePupilHwDrafts();
         saveLocalState();
         render();
         syncFromServer();
@@ -4836,6 +4991,7 @@
       if (state.rememberedPupil) {
         state.user = { ...state.rememberedPupil, role: "user" };
         hasSyncedCloudProgress = false;
+        restorePupilHwDrafts();
         saveLocalState();
         render();
         syncFromServer();
@@ -4961,12 +5117,37 @@
       }
     });
 
-    document.getElementById("btn-logout")?.addEventListener("click", () => {
+    document.getElementById("btn-logout")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-logout");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+      }
+      // Capture any live typed homework drafts from the DOM before signing out
+      document.querySelectorAll("[data-hw-input]").forEach(box => {
+        if (box.disabled) return;
+        const hwId = box.getAttribute("data-hw-input");
+        if (hwId && String(box.value || "").trim()) {
+          setPupilHwDraft(hwId, box.value);
+        }
+      });
+      if (state.user && state.user.role === "user") {
+        if (hwDraftSyncTimer) {
+          clearTimeout(hwDraftSyncTimer);
+          hwDraftSyncTimer = null;
+        }
+        await syncPupilProgressToCloud(true).catch(() => {});
+        await waitForPendingCloudSaves(2500);
+      }
       state.user = null;
       state.activeTab = "dashboard";
       state.showTeacherLogin = isTeacherUrl;
       state.teacherUnlocked = false;
       state.teacherPinInput = "";
+      state.hwAnswers = {};
+      state.hwResults = {};
+      state.caseAnswers = {};
+      state.caseResults = {};
       state.masteredTerms = [];
       state.reviseTerms = [];
       state.assignmentChecklist = {};
@@ -5693,74 +5874,117 @@
       });
     });
 
+    document.getElementById("btn-refresh-hw-cloud")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-refresh-hw-cloud");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "🔄 Syncing…";
+      }
+      await syncFromServer();
+      restorePupilHwDrafts();
+      render();
+    });
+
     document.querySelectorAll("[data-hw-input]").forEach(box => {
-      box.addEventListener("input", e => {
+      const saveDraft = e => {
         const hwId = box.getAttribute("data-hw-input");
-        state.hwAnswers[hwId] = e.target.value;
+        setPupilHwDraft(hwId, e.target.value);
         if (state.hwEmptyErrors?.[hwId] && e.target.value.trim()) {
           delete state.hwEmptyErrors[hwId];
         }
+      };
+      box.addEventListener("input", saveDraft);
+      box.addEventListener("change", saveDraft);
+    });
+
+    async function submitHomeworkQuestion(hwId, opts = {}) {
+      const hw = DATA.homework.find(h => h.id === hwId);
+      if (!hw) return false;
+      const liveBox = Array.from(document.querySelectorAll("[data-hw-input]")).find(b => b.getAttribute("data-hw-input") === hwId);
+      const ans = String(liveBox ? liveBox.value : (state.hwAnswers[hwId] ?? getPupilHwDrafts()[hwId] ?? ""));
+      if (!ans.trim()) {
+        if (!opts.skipEmptyError) {
+          state.hwEmptyErrors = state.hwEmptyErrors || {};
+          state.hwEmptyErrors[hwId] = "✏️ Please type your homework answer in the box above before clicking Mark & Save!";
+          render();
+        }
+        return false;
+      }
+      // Prevent duplicate submission for the same pupil & question
+      const alreadySubmitted = getUserHwSubmissions().some(s => s.questionId === hw.id);
+      if (alreadySubmitted) {
+        clearPupilHwDraft(hw.id);
+        saveLocalState();
+        if (!opts.silentRender) render();
+        return true;
+      }
+      if (state.hwEmptyErrors?.[hwId]) delete state.hwEmptyErrors[hwId];
+      const qText = hw.text || hw.question || "";
+      const qAccepted = hw.acceptedPoints || hw.points || [];
+      const res = markSqaClient({
+        marks: hw.marks,
+        acceptedPoints: qAccepted,
+        primaryCommand: qText.trim().split(/\s+/)[0].toLowerCase(),
+        solution: hw.solution || qAccepted.map(p => `• ${p} (1)`).join("\n")
+      }, ans);
+      state.hwResults[hwId] = res;
+      touchDailyStreak();
+      const canonicalCls = getCanonicalClassCode(state.user?.classCode || state.user?.className);
+      const hwSub = {
+        id: makeUniqueId("hwsub"),
+        userId: state.user?.userId || ("pupil-" + normalizeNameForCheck(state.user?.name || "pupil").replace(/\s+/g, "-")),
+        userName: state.user?.name || "Pupil",
+        classCode: canonicalCls || state.user?.classCode || "",
+        questionId: hw.id,
+        month: hw.month,
+        topic: hw.topic,
+        answer: ans,
+        marks: res.marks,
+        marksAvailable: hw.marks,
+        percentage: res.percentage,
+        feedback: res.feedback,
+        awardedPoints: res.awardedPoints,
+        improvements: res.improvements,
+        submittedAt: new Date().toISOString()
+      };
+      state.homeworkSubmissions.push(hwSub);
+      clearPupilHwDraft(hw.id);
+      saveLocalState();
+      if (!opts.silentRender) render();
+      const putOk = await cloudPut("homeworkSubmissions/" + safeFirebaseKey(hwSub.id), hwSub);
+      await syncCurrentPupilToCloud();
+      await syncPupilProgressToCloud(true);
+      if (putOk && !opts.silentRender && state.activeTab === "homework" && !isVideoActiveOnPage()) {
+        const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+        if (tag !== "TEXTAREA" && tag !== "INPUT") render();
+      }
+      return true;
+    }
+
+    document.querySelectorAll("[data-submit-hw]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const hwId = btn.getAttribute("data-submit-hw");
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+        await submitHomeworkQuestion(hwId);
       });
     });
 
-    document.querySelectorAll("[data-submit-hw]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const hwId = btn.getAttribute("data-submit-hw");
-        const hw = DATA.homework.find(h => h.id === hwId);
-        const ans = state.hwAnswers[hwId] || "";
-        if (!hw) return;
-        if (!ans.trim()) {
-          state.hwEmptyErrors = state.hwEmptyErrors || {};
-          state.hwEmptyErrors[hwId] = "✏️ Please type your homework answer in the box above before clicking Mark My Homework!";
-          render();
-          return;
-        }
-        if (state.hwEmptyErrors?.[hwId]) delete state.hwEmptyErrors[hwId];
-        const qText = hw.text || hw.question || "";
-        const qAccepted = hw.acceptedPoints || hw.points || [];
-        const res = markSqaClient({
-          marks: hw.marks,
-          acceptedPoints: qAccepted,
-          primaryCommand: qText.trim().split(/\s+/)[0].toLowerCase(),
-          solution: hw.solution || qAccepted.map(p => `• ${p} (1)`).join("\n")
-        }, ans);
-        state.hwResults[hwId] = res;
-        touchDailyStreak();
-        const hwSub = {
-          id: makeUniqueId("hwsub"),
-          userId: state.user?.userId || "local",
-          userName: state.user?.name || "Pupil",
-          classCode: state.user?.classCode || "",
-          questionId: hw.id,
-          month: hw.month,
-          topic: hw.topic,
-          answer: ans,
-          marks: res.marks,
-          marksAvailable: hw.marks,
-          percentage: res.percentage,
-          feedback: res.feedback,
-          awardedPoints: res.awardedPoints,
-          improvements: res.improvements,
-          submittedAt: new Date().toLocaleString("en-GB")
-        };
-        state.homeworkSubmissions.push(hwSub);
-        saveLocalState();
-        cloudPut("homeworkSubmissions/" + safeFirebaseKey(hwSub.id), hwSub);
-        syncCurrentPupilToCloud();
-        syncPupilProgressToCloud();
-        fetch("/_api/mark-homework", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: state.user?.userId,
-            userName: state.user?.name,
-            classCode: state.user?.classCode,
-            questionId: hw.id,
-            answer: ans
-          })
-        }).catch(() => {});
-        render();
-      });
+    document.getElementById("btn-submit-all-hw")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-submit-all-hw");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Saving all typed answers…";
+      }
+      const monthQuestions = DATA.homework.filter(h => h.month === state.activeHwMonth);
+      let submittedAny = false;
+      for (const hw of monthQuestions) {
+        if (getUserHwSubmissions().some(s => s.questionId === hw.id)) continue;
+        const ok = await submitHomeworkQuestion(hw.id, { silentRender: true, skipEmptyError: true });
+        if (ok) submittedAny = true;
+      }
+      if (submittedAny) showCloudSyncToast("✓ All homework answers saved!");
+      render();
     });
 
     // TEACHER EVENTS
@@ -6543,8 +6767,30 @@
   state.attempts = (state.attempts || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
   state.caseAttempts = (state.caseAttempts || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
   state.homeworkSubmissions = (state.homeworkSubmissions || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
+  if (state.user && state.user.role === "user") restorePupilHwDrafts();
   saveLocalState();
   render();
+  const flushDraftsOnLeave = () => {
+    try {
+      let changed = false;
+      document.querySelectorAll("[data-hw-input]").forEach(box => {
+        if (box.disabled) return;
+        const hwId = box.getAttribute("data-hw-input");
+        if (hwId && String(box.value || "").trim()) {
+          const key = getPupilDraftKey();
+          if (key) {
+            state.hwDraftsByPupil = state.hwDraftsByPupil || {};
+            state.hwDraftsByPupil[key] = state.hwDraftsByPupil[key] || {};
+            state.hwDraftsByPupil[key][hwId] = box.value;
+            changed = true;
+          }
+        }
+      });
+      if (changed) saveLocalState();
+    } catch {}
+  };
+  window.addEventListener("pagehide", flushDraftsOnLeave);
+  window.addEventListener("beforeunload", flushDraftsOnLeave);
   syncFromServer().then(async () => {
     if (pendingUrlLogin && !state.user) {
       const { pupil, code } = pendingUrlLogin;
