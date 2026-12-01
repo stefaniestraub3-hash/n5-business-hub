@@ -3100,11 +3100,77 @@
   }
 
   let activeReadBtn = null;
-  function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-      try { window.speechSynthesis.cancel(); } catch {}
+  let activeUtterance = null;
+  let activeSpeechRunId = 0;
+  let speechResumeTimer = null;
+  let cachedSpeechVoices = [];
+
+  function loadSpeechVoices() {
+    try {
+      if ("speechSynthesis" in window && typeof window.speechSynthesis.getVoices === "function") {
+        const list = window.speechSynthesis.getVoices();
+        if (list && list.length) cachedSpeechVoices = list;
+      }
+    } catch {}
+    return cachedSpeechVoices;
+  }
+
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    loadSpeechVoices();
+    try { window.speechSynthesis.addEventListener?.("voiceschanged", loadSpeechVoices); } catch {}
+    try { window.speechSynthesis.onvoiceschanged = loadSpeechVoices; } catch {}
+  }
+
+  function pickEnglishVoice() {
+    const voices = loadSpeechVoices();
+    if (!voices.length) return null;
+    const isGB = v => /^en[-_]gb/i.test(String(v?.lang || ""));
+    const isEn = v => /^en\b/i.test(String(v?.lang || ""));
+    const preferredNames = /serena|daniel|martha|kate|arthur|oliver|google uk english|libby|sonia|ryan/i;
+    return (
+      voices.find(v => isGB(v) && v.localService && preferredNames.test(v.name || "")) ||
+      voices.find(v => isGB(v) && preferredNames.test(v.name || "")) ||
+      voices.find(v => isGB(v) && v.localService) ||
+      voices.find(isGB) ||
+      voices.find(v => isEn(v) && v.localService) ||
+      voices.find(isEn) ||
+      null
+    );
+  }
+
+  function splitSpeechChunks(text, maxLen = 180) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    if (clean.length <= maxLen) return [clean];
+    const sentences = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
+    const chunks = [];
+    let current = "";
+    for (const raw of sentences) {
+      const s = raw.trim();
+      if (!s) continue;
+      if (current && (current.length + 1 + s.length) > maxLen) {
+        chunks.push(current);
+        current = "";
+      }
+      if (s.length <= maxLen) {
+        current = current ? `${current} ${s}` : s;
+      } else {
+        const words = s.split(" ");
+        for (const w of words) {
+          if (current && (current.length + 1 + w.length) > maxLen) {
+            chunks.push(current);
+            current = w;
+          } else {
+            current = current ? `${current} ${w}` : w;
+          }
+        }
+      }
     }
-    state.speakingText = "";
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  function resetReadBtnUi() {
     if (activeReadBtn) {
       if (activeReadBtn.dataset && activeReadBtn.dataset.origLabel) {
         activeReadBtn.textContent = activeReadBtn.dataset.origLabel;
@@ -3114,19 +3180,47 @@
     }
   }
 
+  function stopSpeaking(cancelEngine = true) {
+    activeSpeechRunId++;
+    if (speechResumeTimer) {
+      clearInterval(speechResumeTimer);
+      speechResumeTimer = null;
+    }
+    activeUtterance = null;
+    state.speakingText = "";
+    resetReadBtnUi();
+    if (cancelEngine && "speechSynthesis" in window) {
+      try {
+        const synth = window.speechSynthesis;
+        if (synth.speaking || synth.pending || synth.paused) {
+          synth.cancel();
+        }
+      } catch {}
+    }
+  }
+
   function speakText(text, btn = null) {
-    if (!("speechSynthesis" in window)) {
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       alert("Read-aloud is not supported on this browser.");
       return;
     }
-    const cleanText = String(text || "").trim();
+    const cleanText = String(text || "").replace(/\s+/g, " ").trim();
     if (!cleanText) return;
-    const isSame = window.speechSynthesis.speaking && state.speakingText === cleanText && (!btn || activeReadBtn === btn);
-    stopSpeaking();
-    if (isSame) return;
-    const utter = new SpeechSynthesisUtterance(cleanText);
-    utter.lang = "en-GB";
-    utter.rate = 0.96;
+    const synth = window.speechSynthesis;
+    const isSame = Boolean(activeReadBtn && btn && activeReadBtn === btn && state.speakingText === cleanText) ||
+      Boolean(!btn && synth.speaking && state.speakingText === cleanText);
+    if (isSame) {
+      stopSpeaking(true);
+      return;
+    }
+
+    const wasBusy = Boolean(synth.speaking || synth.pending || synth.paused || activeUtterance);
+    if (speechResumeTimer) {
+      clearInterval(speechResumeTimer);
+      speechResumeTimer = null;
+    }
+    resetReadBtnUi();
+    const runId = ++activeSpeechRunId;
     state.speakingText = cleanText;
     if (btn) {
       if (btn.dataset && !btn.dataset.origLabel) {
@@ -3136,13 +3230,65 @@
       btn.setAttribute?.("aria-pressed", "true");
       activeReadBtn = btn;
     }
-    utter.onend = () => {
-      if (state.speakingText === cleanText) stopSpeaking();
+
+    const chunks = splitSpeechChunks(cleanText, 180);
+    const voice = pickEnglishVoice();
+
+    const speakChunk = idx => {
+      if (runId !== activeSpeechRunId) return;
+      if (idx >= chunks.length) {
+        stopSpeaking(false);
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(chunks[idx]);
+      utter.volume = 1;
+      utter.pitch = 1;
+      utter.rate = 0.96;
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang || "en-GB";
+      } else {
+        utter.lang = "en-GB";
+      }
+      activeUtterance = utter;
+      utter.onend = () => {
+        if (runId !== activeSpeechRunId) return;
+        speakChunk(idx + 1);
+      };
+      utter.onerror = () => {
+        if (runId !== activeSpeechRunId) return;
+        stopSpeaking(false);
+      };
+      try {
+        if (synth.paused) synth.resume();
+        synth.speak(utter);
+      } catch {
+        stopSpeaking(false);
+      }
     };
-    utter.onerror = () => {
-      if (state.speakingText === cleanText) stopSpeaking();
+
+    const startPlayback = () => {
+      if (runId !== activeSpeechRunId) return;
+      speakChunk(0);
+      speechResumeTimer = setInterval(() => {
+        if (runId !== activeSpeechRunId) {
+          clearInterval(speechResumeTimer);
+          speechResumeTimer = null;
+          return;
+        }
+        try {
+          if (synth.paused) synth.resume();
+        } catch {}
+      }, 4000);
     };
-    window.speechSynthesis.speak(utter);
+
+    if (wasBusy) {
+      try { synth.cancel(); } catch {}
+      setTimeout(startPlayback, 60);
+    } else {
+      // Call synchronously inside the user click gesture (required by iOS Safari & Chrome)
+      startPlayback();
+    }
   }
 
   function startMiniExam() {
