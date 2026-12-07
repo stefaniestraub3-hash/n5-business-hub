@@ -1,0 +1,164 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "classes": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['code', 'name']) && newData.child('code').isString() && newData.child('code').val().length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 120"
+      }
+    },
+    "teachers": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['id', 'name']) && newData.child('id').isString() && newData.child('name').isString() && newData.child('name').val().length <= 120"
+      }
+    },
+    "pupils": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['userId', 'name']) && newData.child('userId').isString() && newData.child('userId').val().length <= 120 && newData.child('name').isString() && newData.child('name').val().length <= 120"
+      }
+    },
+    "pupilProgress": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['userId', 'userName']) && newData.child('userId').isString() && newData.child('userName').isString()"
+      }
+    },
+    "attempts": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['id', 'userId']) && newData.child('id').isString() && newData.child('userId').isString()"
+      }
+    },
+    "caseAttempts": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['id', 'userId']) && newData.child('id').isString() && newData.child('userId').isString()"
+      }
+    },
+    "homeworkSubmissions": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['id', 'userId', 'questionId']) && newData.child('id').isString() && newData.child('userId').isString() && newData.child('questionId').isString()"
+      }
+    },
+    "trackingRecords": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 120"
+      }
+    },
+    "customVideos": {
+      ".read": true,
+      ".write": false,
+      "$id": {
+        ".write": "newData.exists()",
+        ".validate": "newData.hasChildren(['lessonTitle', 'videoId']) && newData.child('lessonTitle').isString() && newData.child('videoId').isString() && newData.child('videoId').val().length <= 40"
+      }
+    },
+
+    "higher": {
+      ".read": false,
+      ".write": false,
+
+      "classes": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['code', 'name']) && newData.child('code').isString() && newData.child('code').val().length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 120"
+        }
+      },
+      "teachers": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['id', 'name']) && newData.child('id').isString() && newData.child('name').isString() && newData.child('name').val().length <= 120"
+        }
+      },
+      "pupils": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['userId', 'name']) && newData.child('userId').isString() && newData.child('userId').val().length <= 120 && newData.child('name').isString() && newData.child('name').val().length <= 120"
+        }
+      },
+      "pupilProgress": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['userId', 'userName']) && newData.child('userId').isString() && newData.child('userName').isString()"
+        }
+      },
+      "attempts": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['id', 'userId']) && newData.child('id').isString() && newData.child('userId').isString()"
+        }
+      },
+      "caseAttempts": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['id', 'userId']) && newData.child('id').isString() && newData.child('userId').isString()"
+        }
+      },
+      "homeworkSubmissions": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['id', 'userId', 'questionId']) && newData.child('id').isString() && newData.child('userId').isString() && newData.child('questionId').isString()"
+        }
+      },
+      "trackingRecords": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length <= 120"
+        }
+      },
+      "customVideos": {
+        ".read": true,
+        ".write": false,
+        "$id": {
+          ".write": "newData.exists()",
+          ".validate": "newData.hasChildren(['lessonTitle', 'videoId']) && newData.child('lessonTitle').isString() && newData.child('videoId').isString() && newData.child('videoId').val().length <= 40"
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+
+    "$other": {
+      ".validate": false
+    }
+  }
+}
