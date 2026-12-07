@@ -4298,6 +4298,101 @@
         zeroTrapHtml: `
           <div><strong>Why marks are missed:</strong> Simply listing <em>"I used the website and Google. The website was quick, reliable, up to date and biased"</em> earns ${mkZero("values listed without explaining WHY")}. No marks are awarded just for naming a source!</div>
         `,
+        tableExampleTitle: "Recommended SQA Table Layout — 6/6 Marks + Common Research Methods Guide",
+        tableExampleHtml: `
+          <p style="margin:0 0 8px 0;font-size:13px;color:var(--text-secondary);">
+            <strong>Why use a table for Section 2?</strong> A table makes it easy for SQA markers to spot every <code>1P</code> (reason) and <code>1V</code> (explained strength/limitation), keeps your word count concise, <strong>and counts as a display material</strong> towards Section 5 (<code>1D</code>).
+          </p>
+          <div style="overflow-x:auto;margin-bottom:14px;">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px;background:#fff;">
+              <thead>
+                <tr style="background:#ede9fe;color:#2e1065;text-align:left;">
+                  <th scope="col" style="padding:8px 10px;border:1px solid #c4b5fd;width:20%;">Source &amp; Method</th>
+                  <th scope="col" style="padding:8px 10px;border:1px solid #c4b5fd;width:24%;">Reason Chosen (1P)</th>
+                  <th scope="col" style="padding:8px 10px;border:1px solid #c4b5fd;width:28%;">Explained Strength (1V)</th>
+                  <th scope="col" style="padding:8px 10px;border:1px solid #c4b5fd;width:28%;">Explained Limitation (1V)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;"><strong>Company Website</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">Secondary · Appendix 1</span></td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">To find out Caledonian Bakery's product range and current promotional offers. ${mk("1P", "Reason for source 1")}</td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">Up to date because the site was updated two months ago with their new seasonal menu. ${mk("1V", "Explained strength — why up to date")}</td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">May be biased because the business wants to promote itself positively and may leave out negative customer feedback. ${mk("1V", "Explained limitation — why biased")}</td>
+                </tr>
+                <tr style="background:#faf5ff;">
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;"><strong>Customer Survey (30 shoppers)</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">Primary · Appendix 2</span></td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">To find out directly which promotions encouraged local shoppers to visit the shop. ${mk("1P", "Reason for source 2")}</td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">Relevant first-hand data because I wrote specific questions tailored directly to my report topic. ${mk("1V", "Explained strength — specific & first-hand")}</td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">Small sample of 30 customers, so the results may not represent the views of all customers across Glasgow. ${mk("1V", "Explained limitation — sample size")}</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;"><strong>TripAdvisor Reviews</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">Secondary · Appendix 3 (Optional 3rd source)</span></td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">To gather independent opinions on customer service and value for money. ${mk("1P", "Optional 3rd reason — max 3P total")}</td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">Independent of the business, giving more honest feedback on real experiences than company adverts. ${mk("1V", "Explained strength — independent")}</td>
+                  <td style="padding:8px 10px;border:1px solid #ddd6fe;vertical-align:top;">Reviews can be extreme or unverified because unhappy customers are more likely to post than satisfied ones. ${mk("1V", "Explained limitation — unverified / extreme views")}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-bottom:12px;padding:8px 10px;border-radius:8px;background:#f5f3ff;border:1px solid #c4b5fd;font-size:12.5px;color:#3b0764;">
+            <strong>Easy 6/6 Paths:</strong> Use <strong>2 sources</strong> (1P + 2V each = 6/6) <strong>OR</strong> <strong>3 sources</strong> (1P + 1V each = 6/6). Always explain <em>because…</em> for every strength and limitation!
+          </div>
+
+          <details style="padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;">
+            <summary style="font-weight:800;font-size:13px;color:#1e293b;cursor:pointer;">📚 Quick Reference Table: Common N5 Research Methods &amp; How to Explain Their Value</summary>
+            <div style="overflow-x:auto;margin-top:8px;">
+              <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:600px;background:#fff;">
+                <thead>
+                  <tr style="background:#e2e8f0;color:#0f172a;text-align:left;">
+                    <th scope="col" style="padding:7px 9px;border:1px solid #cbd5e1;">Method / Source</th>
+                    <th scope="col" style="padding:7px 9px;border:1px solid #cbd5e1;">Type</th>
+                    <th scope="col" style="padding:7px 9px;border:1px solid #cbd5e1;">Example Strength (Always Explain WHY)</th>
+                    <th scope="col" style="padding:7px 9px;border:1px solid #cbd5e1;">Example Limitation (Always Explain WHY)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;"><strong>Questionnaire / Survey</strong></td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Primary</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Questions can be written specifically for your topic, and closed questions are easy to turn into charts.</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Small sample size or friends/family answering may not represent the whole target market; respondents may rush answers.</td>
+                  </tr>
+                  <tr style="background:#f8fafc;">
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;"><strong>Interview (Manager / Staff)</strong></td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Primary</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Gives detailed insider knowledge directly from someone who runs the business, and you can ask follow-up questions.</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Time-consuming to arrange and the manager may give biased answers to make their business look good.</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;"><strong>Observation / Mystery Visit</strong></td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Primary</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Shows real customer behaviour and actual store layout/prices first-hand without relying on people's opinions.</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Only captures one day/time (snapshot) and does not explain <em>why</em> customers make their choices.</td>
+                  </tr>
+                  <tr style="background:#f8fafc;">
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;"><strong>Company Website</strong></td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Secondary</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Quick, free to access, and usually accurate for official prices, locations, and current product ranges.</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Created for marketing, so it is biased towards positives and rarely shows weaknesses or competitor comparisons.</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;"><strong>Online Reviews (TripAdvisor / Trustpilot)</strong></td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Secondary</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Independent of the company and includes recent star ratings/comments from real paying customers.</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Cannot verify if every review is genuine, and angry customers are more likely to leave reviews than happy ones.</td>
+                  </tr>
+                  <tr style="background:#f8fafc;">
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;"><strong>News / Newspaper Article</strong></td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Secondary</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">Written by independent journalists from reputable outlets (e.g. BBC News), giving trustworthy market facts.</td>
+                    <td style="padding:7px 9px;border:1px solid #e2e8f0;">May be out of date if published months/years ago, or only cover general news rather than your exact research question.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        `,
         tip: "SQA Rule: If you use 2 sources, write 1 Reason (1P) + 2 Explained Values (2V) for EACH source = 6/6 marks. If you use 3 sources, write 1 Reason (1P) + 1 Explained Value (1V) for each = 6/6 marks."
       },
       {
@@ -4466,6 +4561,17 @@
                   ${sec.zeroTrapHtml}
                 </div>
               </details>
+
+              ${sec.tableExampleHtml ? `
+                <details open style="margin-bottom:12px;padding:12px 14px;border-radius:10px;background:#faf5ff;border:1.5px solid #c4b5fd;">
+                  <summary style="font-weight:800;font-size:13.5px;color:#5b21b6;cursor:pointer;margin-bottom:6px;">
+                    📊 ${escapeHtml(sec.tableExampleTitle || "Recommended Table Example")}
+                  </summary>
+                  <div style="margin-top:8px;">
+                    ${sec.tableExampleHtml}
+                  </div>
+                </details>
+              ` : ""}
 
               <!-- CHECKLIST ITEMS -->
               <div style="display:flex;flex-direction:column;gap:7px;">
