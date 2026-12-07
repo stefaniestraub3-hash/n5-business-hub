@@ -943,6 +943,159 @@
     return kept;
   }
 
+  function getRecordDayKey(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "unknown";
+    const iso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (iso) return iso[1];
+    const uk = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (uk) return `${uk[3]}-${uk[2].padStart(2, "0")}-${uk[1].padStart(2, "0")}`;
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return "unknown";
+  }
+
+  function getRecordTimestamp(rec) {
+    const raw = rec?.createdAt || rec?.submittedAt || "";
+    const t = new Date(raw).getTime();
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  function isBetterSavedRecord(cand, cur) {
+    if (!cur) return true;
+    const cOvr = Boolean(cand?.teacherOverridden);
+    const kOvr = Boolean(cur?.teacherOverridden);
+    if (cOvr !== kOvr) return cOvr;
+    const cCom = Boolean(String(cand?.teacherComment || "").trim());
+    const kCom = Boolean(String(cur?.teacherComment || "").trim());
+    if (cCom !== kCom) return cCom;
+    const cMarks = Number(cand?.marks) || 0;
+    const kMarks = Number(cur?.marks) || 0;
+    if (cMarks !== kMarks) return cMarks > kMarks;
+    const cPct = Number(cand?.percentage) || 0;
+    const kPct = Number(cur?.percentage) || 0;
+    if (cPct !== kPct) return cPct > kPct;
+    const cLen = String(cand?.answer || "").trim().length;
+    const kLen = String(cur?.answer || "").trim().length;
+    if (cLen !== kLen) return cLen > kLen;
+    return getRecordTimestamp(cand) >= getRecordTimestamp(cur);
+  }
+
+  function deduplicateAttempts(list) {
+    const droppedIds = [];
+    const dropIfSafe = rec => {
+      if (rec && rec.id && !rec.teacherOverridden) droppedIds.push(rec.id);
+    };
+    const byDay = new Map();
+    (list || []).forEach(a => {
+      if (!a || typeof a !== "object") return;
+      const pKey = normalizeNameForCheck(a.userName) || String(a.userId || "").trim().toLowerCase();
+      const qKey = String(a.questionId || `${a.topic || ""}|${a.subtopic || ""}`).trim().toLowerCase();
+      const mKey = String(a.mode || "practice").trim().toLowerCase();
+      const dKey = getRecordDayKey(a.createdAt);
+      if (!pKey || !qKey) {
+        byDay.set(`raw||${a.id || Math.random()}`, a);
+        return;
+      }
+      const key = `${pKey}||${mKey}||${qKey}||${dKey}`;
+      const existing = byDay.get(key);
+      if (!existing) {
+        byDay.set(key, a);
+      } else if (isBetterSavedRecord(a, existing)) {
+        dropIfSafe(existing);
+        byDay.set(key, a);
+      } else {
+        dropIfSafe(a);
+      }
+    });
+
+    const byAns = new Map();
+    byDay.forEach(a => {
+      const pKey = normalizeNameForCheck(a.userName) || String(a.userId || "").trim().toLowerCase();
+      const qKey = String(a.questionId || "").trim().toLowerCase();
+      const ansKey = normalizeNameForCheck(a.answer);
+      if (!pKey || !qKey || !ansKey) {
+        byAns.set(`keep||${a.id || Math.random()}`, a);
+        return;
+      }
+      const key = `${pKey}||${qKey}||ans:${ansKey}`;
+      const existing = byAns.get(key);
+      if (!existing) {
+        byAns.set(key, a);
+      } else if (isBetterSavedRecord(a, existing)) {
+        dropIfSafe(existing);
+        byAns.set(key, a);
+      } else {
+        dropIfSafe(a);
+      }
+    });
+
+    const kept = Array.from(byAns.values()).sort((a, b) => getRecordTimestamp(b) - getRecordTimestamp(a));
+    return { kept, droppedIds };
+  }
+
+  function deduplicateCaseAttempts(list) {
+    const byDay = new Map();
+    (list || []).forEach(c => {
+      if (!c || typeof c !== "object") return;
+      const pKey = normalizeNameForCheck(c.userName) || String(c.userId || "").trim().toLowerCase();
+      const qKey = `${String(c.caseId || "").trim().toLowerCase()}||${c.questionIndex ?? 0}`;
+      const dKey = getRecordDayKey(c.createdAt);
+      if (!pKey || !c.caseId) {
+        byDay.set(`raw||${c.id || Math.random()}`, c);
+        return;
+      }
+      const key = `${pKey}||${qKey}||${dKey}`;
+      const existing = byDay.get(key);
+      if (!existing || isBetterSavedRecord(c, existing)) byDay.set(key, c);
+    });
+    const byAns = new Map();
+    byDay.forEach(c => {
+      const pKey = normalizeNameForCheck(c.userName) || String(c.userId || "").trim().toLowerCase();
+      const qKey = `${String(c.caseId || "").trim().toLowerCase()}||${c.questionIndex ?? 0}`;
+      const ansKey = normalizeNameForCheck(c.answer);
+      if (!pKey || !c.caseId || !ansKey) {
+        byAns.set(`keep||${c.id || Math.random()}`, c);
+        return;
+      }
+      const key = `${pKey}||${qKey}||ans:${ansKey}`;
+      const existing = byAns.get(key);
+      if (!existing || isBetterSavedRecord(c, existing)) byAns.set(key, c);
+    });
+    return Array.from(byAns.values()).sort((a, b) => getRecordTimestamp(b) - getRecordTimestamp(a));
+  }
+
+  function deduplicateHomeworkSubmissions(list) {
+    const byQ = new Map();
+    (list || []).forEach(h => {
+      if (!h || typeof h !== "object") return;
+      const pKey = normalizeNameForCheck(h.userName) || String(h.userId || "").trim().toLowerCase();
+      const qKey = String(h.questionId || "").trim().toLowerCase();
+      if (!pKey || !qKey) {
+        byQ.set(`raw||${h.id || Math.random()}`, h);
+        return;
+      }
+      const key = `${pKey}||${qKey}`;
+      const existing = byQ.get(key);
+      if (!existing || isBetterSavedRecord(h, existing)) byQ.set(key, h);
+    });
+    return Array.from(byQ.values());
+  }
+
+  const prunedCloudAttemptIds = new Set();
+  function pruneDuplicateCloudAttempts(droppedIds) {
+    if (!state.user || !isTeacherUser(state.user)) return;
+    if (!Array.isArray(droppedIds) || !droppedIds.length) return;
+    const batch = [];
+    for (const id of droppedIds) {
+      if (!id || prunedCloudAttemptIds.has(id)) continue;
+      prunedCloudAttemptIds.add(id);
+      batch.push(id);
+      if (batch.length >= 50) break;
+    }
+    batch.forEach(id => cloudDelete("attempts/" + safeFirebaseKey(id)));
+  }
+
   let uniqueIdSeq = 0;
   function makeUniqueId(prefix) {
     uniqueIdSeq = (uniqueIdSeq + 1) % 10000;
@@ -1130,23 +1283,35 @@
               state.customVideos = mergedVideos;
             }
             if (db.attempts) {
-              state.attempts = mergeById(state.attempts, db.attempts, "id")
+              const filteredAttempts = mergeById(state.attempts, db.attempts, "id")
                 .filter(a => {
                   if (isBlockedCelebrityOrFakeName(a?.userName)) {
                     if (a?.id) cloudDelete("attempts/" + safeFirebaseKey(a.id));
                     return false;
                   }
                   return true;
-                })
-                .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                });
+              const attDedup = deduplicateAttempts(filteredAttempts);
+              state.attempts = attDedup.kept;
+              pruneDuplicateCloudAttempts(attDedup.droppedIds);
+            } else {
+              state.attempts = deduplicateAttempts(state.attempts).kept;
             }
             if (db.caseAttempts) {
-              state.caseAttempts = mergeById(state.caseAttempts, db.caseAttempts, "id")
-                .filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
+              state.caseAttempts = deduplicateCaseAttempts(
+                mergeById(state.caseAttempts, db.caseAttempts, "id")
+                  .filter(a => !isBlockedCelebrityOrFakeName(a?.userName))
+              );
+            } else {
+              state.caseAttempts = deduplicateCaseAttempts(state.caseAttempts);
             }
             if (db.homeworkSubmissions) {
-              state.homeworkSubmissions = mergeById(state.homeworkSubmissions, db.homeworkSubmissions, "id")
-                .filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
+              state.homeworkSubmissions = deduplicateHomeworkSubmissions(
+                mergeById(state.homeworkSubmissions, db.homeworkSubmissions, "id")
+                  .filter(a => !isBlockedCelebrityOrFakeName(a?.userName))
+              );
+            } else {
+              state.homeworkSubmissions = deduplicateHomeworkSubmissions(state.homeworkSubmissions);
             }
             if (db.trackingRecords && typeof db.trackingRecords === "object") {
               const mergedTrack = { ...(state.trackingRecords || {}) };
@@ -1621,6 +1786,7 @@
             ${res.commandPassed ? "✓ Command Word Applied" : "⚠ Command Word Tip"}
           </span>
         </div>
+        ${res.attemptStatusNote ? `<p style="margin:0 0 8px 0;font-size:12.5px;font-weight:700;color:#4338ca;background:#eef2ff;padding:6px 10px;border-radius:7px;border:1px solid #c7d2fe;">${escapeHtml(res.attemptStatusNote)}</p>` : ""}
         <p style="margin:0 0 10px 0;font-size:14px;">${escapeHtml(res.feedback)}</p>
 
         ${res.awardedPoints && res.awardedPoints.length > 0 ? `
@@ -2816,9 +2982,9 @@
 
     // Enrich each pupil record with their exact practice, homework, and case study metrics (matching original Floot uu() dashboard)
     const enrichedPupils = filteredPupils.map(p => {
-      const pAtt = state.attempts.filter(a => a.userId === p.userId || (a.userName?.toLowerCase() === p.name.toLowerCase()));
-      const pHw = state.homeworkSubmissions.filter(s => s.userId === p.userId || (s.userName?.toLowerCase() === p.name.toLowerCase()));
-      const pCs = state.caseAttempts.filter(c => c.userId === p.userId || (c.userName?.toLowerCase() === p.name.toLowerCase()));
+      const pAtt = state.attempts.filter(a => doesRecordBelongToPupil(a, p));
+      const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, p));
+      const pCs = state.caseAttempts.filter(c => doesRecordBelongToPupil(c, p));
       const avg = pAtt.length ? Math.round(pAtt.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pAtt.length) : (p.practiceAverage ?? null);
       const hwEarned = pHw.reduce((x, y) => x + Math.max(0, Math.min(Number(y.marks) || 0, Number(y.marksAvailable) || 0)), 0);
       const hwAvail = pHw.reduce((x, y) => x + (Number(y.marksAvailable) || 0), 0);
@@ -2858,9 +3024,9 @@
         (() => {
           const rawP = state.pupils.find(p => p.userId === state.selectedPupilInspect || p.name === state.selectedPupilInspect);
           if (!rawP) return null;
-          const pAtt = state.attempts.filter(a => a.userId === rawP.userId || a.userName?.toLowerCase() === rawP.name.toLowerCase());
-          const pHw = state.homeworkSubmissions.filter(s => s.userId === rawP.userId || s.userName?.toLowerCase() === rawP.name.toLowerCase());
-          const pCs = state.caseAttempts.filter(c => c.userId === rawP.userId || c.userName?.toLowerCase() === rawP.name.toLowerCase());
+          const pAtt = state.attempts.filter(a => doesRecordBelongToPupil(a, rawP));
+          const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, rawP));
+          const pCs = state.caseAttempts.filter(c => doesRecordBelongToPupil(c, rawP));
           const avg = pAtt.length ? Math.round(pAtt.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pAtt.length) : (rawP.practiceAverage ?? null);
           const hwAvg = pHw.length ? Math.round(pHw.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pHw.length) : (rawP.homeworkAverage ?? null);
           return { ...rawP, pAtt, pHw, pCs, avg, hwAvg, caseBest: null, weakSub: rawP.weakestSubtopic || "—", weakCmd: rawP.weakestCommand || "—" };
@@ -4472,8 +4638,18 @@
     if (!myClass || myClass === "TEACHER") return "";
     const classmates = (state.pupils || []).filter(p => String(p.classCode || "").toUpperCase() === myClass);
     const ranked = classmates.map(p => {
-      const pAtt = (state.attempts || []).filter(a => a.userId === p.userId || a.userName?.toLowerCase() === p.name?.toLowerCase());
-      const xp = pAtt.length * 10 + pAtt.filter(a => a.percentage === 100).length * 15;
+      const pAtt = (state.attempts || []).filter(a => doesRecordBelongToPupil(a, p));
+      const bestByQ = new Map();
+      pAtt.forEach(a => {
+        const qKey = String(a.questionId || a.id || "").trim().toLowerCase();
+        if (!qKey) return;
+        const pct = Number(a.percentage) || 0;
+        if (!bestByQ.has(qKey) || pct > bestByQ.get(qKey)) bestByQ.set(qKey, pct);
+      });
+      let xp = 0;
+      bestByQ.forEach(pct => {
+        xp += 10 + (pct === 100 ? 15 : 0);
+      });
       const parts = String(p.name || "Pupil").trim().split(/\s+/);
       const shortName = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
       return { userId: p.userId, shortName, xp, isMe: p.userId === state.user?.userId || p.name?.toLowerCase() === state.user?.name?.toLowerCase() };
@@ -4729,12 +4905,55 @@
 
   function recordAttempt(q, answer, result, mode) {
     touchDailyStreak();
+    const qId = q.id || makeUniqueId("q");
+    const normQId = String(qId).trim().toLowerCase();
+    const modeKey = String(mode || "practice").trim().toLowerCase();
+    const normAns = normalizeNameForCheck(answer);
+    const today = new Date().toISOString().slice(0, 10);
+    const myExisting = state.user
+      ? (state.attempts || []).filter(a => a && doesRecordBelongToPupil(a, state.user))
+      : [];
+
+    // 1. Block exact duplicate clicks (same question + identical answer)
+    const exactDupe = normAns && myExisting.find(a =>
+      String(a.questionId || "").trim().toLowerCase() === normQId &&
+      normalizeNameForCheck(a.answer) === normAns
+    );
+    if (exactDupe) {
+      return { status: "duplicate", attempt: exactDupe };
+    }
+
+    const marksAvail = Number(q.marks) || Number(result.marksAvailable) || Number(result.maxMarks) || 1;
+    const nowIso = new Date().toISOString();
+
+    // 2. If pupil edits & re-marks the same question on the same day, update in place (no duplicate row)
+    const sameDayExisting = myExisting.find(a =>
+      String(a.questionId || "").trim().toLowerCase() === normQId &&
+      String(a.mode || "practice").trim().toLowerCase() === modeKey &&
+      getRecordDayKey(a.createdAt) === today
+    );
+    if (sameDayExisting) {
+      if (!sameDayExisting.teacherOverridden) {
+        sameDayExisting.answer = answer;
+        sameDayExisting.marks = result.marks;
+        sameDayExisting.marksAvailable = marksAvail;
+        sameDayExisting.percentage = result.percentage;
+        sameDayExisting.awardedPoints = result.awardedPoints;
+        sameDayExisting.improvements = result.improvements;
+        sameDayExisting.createdAt = nowIso;
+        saveLocalState();
+        cloudPut("attempts/" + safeFirebaseKey(sameDayExisting.id), sameDayExisting);
+        schedulePupilActivitySync();
+      }
+      return { status: "updated", attempt: sameDayExisting };
+    }
+
     const att = {
       id: makeUniqueId("att"),
       userId: state.user?.userId || "local-user",
       userName: state.user?.name || "Pupil",
       classCode: state.user?.classCode || "BM4B1",
-      questionId: q.id || makeUniqueId("q"),
+      questionId: qId,
       topic: q.topic || "General",
       subtopic: q.subtopic || q.topic || "Exam Practice",
       primaryCommand: q.primaryCommand || "describe",
@@ -4742,11 +4961,11 @@
       mode,
       answer,
       marks: result.marks,
-      marksAvailable: Number(q.marks) || Number(result.marksAvailable) || Number(result.maxMarks) || 1,
+      marksAvailable: marksAvail,
       percentage: result.percentage,
       awardedPoints: result.awardedPoints,
       improvements: result.improvements,
-      createdAt: new Date().toISOString()
+      createdAt: nowIso
     };
     state.attempts.unshift(att);
     saveLocalState();
@@ -4765,6 +4984,7 @@
         mode
       })
     }).catch(() => {});
+    return { status: "created", attempt: att };
   }
 
   function bindEvents() {
@@ -5327,6 +5547,7 @@
     });
 
     document.getElementById("btn-submit-mini-exam")?.addEventListener("click", () => {
+      if (state.examResults) return;
       if (state.examTimerId) clearInterval(state.examTimerId);
       state.examRunning = false;
       let earned = 0, total = 0;
@@ -5570,8 +5791,13 @@
       }
       state.drillEmptyError = "";
       const res = markSqaClient(q, state.drillAnswer);
+      const recRes = recordAttempt(q, state.drillAnswer, res, "drill");
+      if (recRes?.status === "duplicate") {
+        res.attemptStatusNote = "✓ Already recorded for this answer — edit your answer or move to the next question.";
+      } else if (recRes?.status === "updated") {
+        res.attemptStatusNote = "✓ Updated your saved attempt for this question today.";
+      }
       state.drillResult = res;
-      recordAttempt(q, state.drillAnswer, res, "drill");
       render();
     });
 
@@ -5784,8 +6010,13 @@
       }
       state.practiceEmptyError = "";
       const res = markSqaClient(q, state.practiceAnswer);
+      const recRes = recordAttempt(q, state.practiceAnswer, res, "practice");
+      if (recRes?.status === "duplicate") {
+        res.attemptStatusNote = "✓ Already recorded for this answer — edit your answer or move to the next question.";
+      } else if (recRes?.status === "updated") {
+        res.attemptStatusNote = "✓ Updated your saved attempt for this question today.";
+      }
       state.practiceResult = res;
-      recordAttempt(q, state.practiceAnswer, res, "practice");
       render();
     });
 
@@ -5870,6 +6101,34 @@
         }, ans);
         state.caseResults[key] = res;
         touchDailyStreak();
+        const normCaseAns = normalizeNameForCheck(ans);
+        const todayCase = new Date().toISOString().slice(0, 10);
+        const myCaseExisting = state.user
+          ? (state.caseAttempts || []).filter(c => c && doesRecordBelongToPupil(c, state.user) && c.caseId === caseId && Number(c.questionIndex) === idx)
+          : [];
+        const exactCaseDupe = normCaseAns && myCaseExisting.find(c => normalizeNameForCheck(c.answer) === normCaseAns);
+        if (exactCaseDupe) {
+          res.attemptStatusNote = "✓ Already recorded for this answer — edit your answer or move to the next question.";
+          render();
+          return;
+        }
+        const sameDayCase = myCaseExisting.find(c => getRecordDayKey(c.createdAt) === todayCase);
+        if (sameDayCase) {
+          if (!sameDayCase.teacherOverridden) {
+            sameDayCase.answer = ans;
+            sameDayCase.marks = res.marks;
+            sameDayCase.marksAvailable = qObj.marks;
+            sameDayCase.percentage = res.percentage;
+            sameDayCase.createdAt = new Date().toLocaleString("en-GB");
+            saveLocalState();
+            cloudPut("caseAttempts/" + safeFirebaseKey(sameDayCase.id), sameDayCase);
+          }
+          res.attemptStatusNote = "✓ Updated your saved attempt for this case-study question today.";
+          syncCurrentPupilToCloud();
+          syncPupilProgressToCloud();
+          render();
+          return;
+        }
         const csAtt = {
           id: makeUniqueId("csatt"),
           userId: state.user?.userId || "local",
@@ -6194,9 +6453,9 @@
         "Last activity"
       ];
       const rows = state.pupils.map(p => {
-        const pAtt = state.attempts.filter(a => a.userId === p.userId || (a.userName?.toLowerCase() === p.name.toLowerCase() && a.classCode?.toUpperCase() === p.classCode.toUpperCase()));
-        const pHw = state.homeworkSubmissions.filter(s => s.userId === p.userId || (s.userName?.toLowerCase() === p.name.toLowerCase() && s.classCode?.toUpperCase() === p.classCode.toUpperCase()));
-        const pCs = state.caseAttempts.filter(c => c.userId === p.userId || (c.userName?.toLowerCase() === p.name.toLowerCase() && c.classCode?.toUpperCase() === p.classCode.toUpperCase()));
+        const pAtt = state.attempts.filter(a => doesRecordBelongToPupil(a, p));
+        const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, p));
+        const pCs = state.caseAttempts.filter(c => doesRecordBelongToPupil(c, p));
         const avg = pAtt.length ? Math.round(pAtt.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pAtt.length) : (p.practiceAverage ?? "");
         const hwAvg = pHw.length ? Math.round(pHw.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pHw.length) : (p.homeworkAverage ?? "");
         const weakest = [...pAtt].sort((a, b) => a.percentage - b.percentage)[0];
@@ -6536,7 +6795,7 @@
     });
 
     document.getElementById("btn-submit-full-mock")?.addEventListener("click", () => {
-      if (!state.mockPaper) return;
+      if (!state.mockPaper || state.mockResults) return;
       if (state.mockTimerId) clearInterval(state.mockTimerId);
       const details = {};
       let earned = 0;
@@ -6790,9 +7049,9 @@
     state.rememberedPupil = null;
   }
   state.pupils = cleanPupilList(state.pupils);
-  state.attempts = (state.attempts || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
-  state.caseAttempts = (state.caseAttempts || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
-  state.homeworkSubmissions = (state.homeworkSubmissions || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName));
+  state.attempts = deduplicateAttempts((state.attempts || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName))).kept;
+  state.caseAttempts = deduplicateCaseAttempts((state.caseAttempts || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName)));
+  state.homeworkSubmissions = deduplicateHomeworkSubmissions((state.homeworkSubmissions || []).filter(a => !isBlockedCelebrityOrFakeName(a?.userName)));
   if (state.user && state.user.role === "user") restorePupilHwDrafts();
   saveLocalState();
   render();
