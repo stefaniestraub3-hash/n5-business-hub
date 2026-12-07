@@ -3324,7 +3324,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Market research",
       "commands": [
         "describe"
@@ -3353,7 +3353,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Product & branding",
       "commands": [
         "explain"
@@ -3383,7 +3383,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Quality",
       "commands": [
         "describe"
@@ -3413,7 +3413,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Inventory management",
       "commands": [
         "explain"
@@ -3441,7 +3441,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Payment & motivation",
       "commands": [
         "identify"
@@ -3473,7 +3473,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Business types & sectors",
       "commands": [
         "discuss"
@@ -3501,7 +3501,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Break-even & costs",
       "commands": [
         "calculate"
@@ -3529,7 +3529,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2018 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
       "subtopic": "Income statements",
       "commands": [
         "define"
@@ -3560,7 +3560,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Customer satisfaction",
       "commands": [
         "outline"
@@ -3586,7 +3586,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Role of business in society",
       "commands": [
         "define"
@@ -3616,7 +3616,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Business types & sectors",
       "commands": [
         "outline"
@@ -3646,7 +3646,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Training & development",
       "commands": [
         "justify"
@@ -3676,7 +3676,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Market research",
       "commands": [
         "compare"
@@ -3706,7 +3706,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Cash budgets",
       "commands": [
         "explain"
@@ -3737,7 +3737,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Production methods",
       "commands": [
         "discuss"
@@ -3767,7 +3767,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Inventory management",
       "commands": [
         "describe"
@@ -3797,7 +3797,7 @@ window.N5_HUB_DATA = {
         "Adapted from the authentic SQA 2019 National 5 Business Management paper; see the original question and marking instructions."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf",
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf",
       "subtopic": "Ethical & environmental operations",
       "commands": [
         "outline"
@@ -6279,7 +6279,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (1(a)(i))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-id-2",
@@ -6310,7 +6310,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (1(b))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-id-3",
@@ -6462,7 +6462,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (4(a))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-id-8",
@@ -6614,7 +6614,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (5(a))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-id-13",
@@ -6702,7 +6702,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (1(c))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-exp-2",
@@ -6870,7 +6870,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (5(b))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-exp-8",
@@ -6955,7 +6955,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (1(b))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-comp-2",
@@ -6984,7 +6984,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (1(d))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-comp-3",
@@ -7147,7 +7147,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (2(b))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-comp-9",
@@ -7259,7 +7259,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (4(b))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-comp-13",
@@ -7398,7 +7398,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (5(a))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-comp-18",
@@ -7546,7 +7546,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (1(c))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-just-2",
@@ -7575,7 +7575,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (1(e))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-just-3",
@@ -7689,7 +7689,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (4(c))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-just-7",
@@ -7776,7 +7776,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (5(c))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-just-10",
@@ -7919,7 +7919,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (1(d))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-multi-2",
@@ -7947,7 +7947,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (1(f))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-multi-3",
@@ -8034,7 +8034,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (2(b))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-multi-6",
@@ -8063,7 +8063,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (2(d))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-multi-7",
@@ -8150,7 +8150,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (4(d))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-multi-10",
@@ -8179,7 +8179,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (4(d))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-multi-11",
@@ -8266,7 +8266,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2018 National 5 Business Management past-paper question (5(d))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2018.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf"
     },
     {
       "id": "sqa-multi-14",
@@ -8295,7 +8295,7 @@ window.N5_HUB_DATA = {
         "Authentic SQA 2019 National 5 Business Management past-paper question (5(c))."
       ],
       "paperUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf",
-      "markingUrl": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+      "markingUrl": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
     },
     {
       "id": "sqa-multi-15",
@@ -9322,8 +9322,8 @@ window.N5_HUB_DATA = {
     "2019": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-question-paper-may-2019.pdf"
   },
   "markingUrls": {
-    "2018": "https://nat5.sqa.my/business/2018/N5_Business_2018_Marking.pdf",
-    "2019": "https://nat5.sqa.my/business/2019/N5_Business_2019_Marking.pdf"
+    "2018": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2018.pdf",
+    "2019": "https://www.learnyay.co.uk/wp-content/uploads/2021/02/sqa-national-5-business-management-paper-1-mark-scheme-may-2019.pdf"
   },
   "commandWordGuides": {
     "identify": {
