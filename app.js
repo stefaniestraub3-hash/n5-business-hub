@@ -158,8 +158,70 @@
     let commandPassed = true;
     let commandAdvice = "";
     const wordCount = normAnswer.split(" ").filter(Boolean).length;
-    const hasExplainConnectors = /\b(which means|meaning that|leads to|leading to|so that|therefore|as a result|resulting in|because|consequently|allows the|enables the|reduces|increases|improves|prevents|saves)\b/i.test(answer);
+    const hasExplainConnectors = /\b(which means|this means|meaning that|leads? to|leading to|so that|therefore|as a result|resulting in|because|consequently|allows?(?: the)?|enables?(?: the)?|reduces|increases|improves|prevents|saves)\b/i.test(answer);
     const hasCompareConnectors = /\b(whereas|while|whilst|compared to|on the other hand|unlike|however|both|similarly|in contrast)\b/i.test(answer);
+
+    // SQA multi-mark structural depth check: e.g. for a 3-mark answer, pupils must provide
+    // 3 distinct points OR genuinely developed points (cause -> impact -> further consequence).
+    const isPureIdentifyCmd = /^(identify|state|name|give)$/.test(primaryCmd.trim());
+    const isCalcCmd = primaryCmd.includes("calculate");
+    const isExplainLikeCmd = primaryCmd.includes("explain") || primaryCmd.includes("discuss") || primaryCmd.includes("justify") || primaryCmd.includes("compare") || primaryCmd.includes("distinguish") || primaryCmd.includes("+") || primaryCmd.includes("multicommand");
+
+    let distinctPointsWritten = 0;
+    let validDevelopments = 0;
+    let maxMarksFromStructure = maxMarks;
+
+    if (maxMarks >= 2 && !isCalcCmd) {
+      if (isPureIdentifyCmd) {
+        const cleaned = answer.replace(/^\s*(?:[-•*]|\d+[.)])\s*/gm, "\n");
+        const items = cleaned
+          .split(/\n|;|,|\/|&|\band\b/i)
+          .map(s => s.trim())
+          .filter(s => s.replace(/[^a-z0-9]/gi, "").length >= 2);
+        distinctPointsWritten = Math.max(wordCount > 0 ? 1 : 0, items.length);
+        maxMarksFromStructure = distinctPointsWritten;
+      } else {
+        const bulletSplit = answer
+          .replace(/\r/g, "\n")
+          .replace(/(?:^|\n)\s*(?:[-•*]|\d+[.)])\s+/g, "\n")
+          .split(/\n+|[.!?]+|;+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        const units = [];
+        for (const seg of bulletSplit) {
+          const segWords = seg.split(/\s+/).filter(Boolean).length;
+          if (segWords >= 12) {
+            const subSegs = seg
+              .split(/\b(?=(?:firstly|secondly|thirdly|fourthly|finally|another\s+(?:reason|point|benefit|advantage|disadvantage|feature|factor|method|way|source|impact|stakeholder|example)|furthermore|moreover|in addition|additionally|on the other hand|also\b))/i)
+              .map(s => s.trim())
+              .filter(Boolean);
+            units.push(...subSegs);
+          } else {
+            units.push(seg);
+          }
+        }
+        const substantiveUnits = units.filter(u => u.split(/\s+/).filter(Boolean).length >= 4);
+        const rawPoints = substantiveUnits.length > 0 ? substantiveUnits.length : (wordCount >= 4 ? 1 : 0);
+
+        const devRegex = /\b(which means(?:\s+that)?|this means(?:\s+that)?|meaning(?:\s+that)?|leads?\s+to|leading\s+to|so\s+that|therefore|as\s+a\s+result|resulting\s+in|because|consequently|allows?(?:\s+the)?|enables?(?:\s+the)?|in\s+turn|for\s+example|such\s+as|e\.g\.|for\s+instance|this\s+helps|this\s+causes|this\s+reduces|this\s+increases|this\s+improves|this\s+prevents|this\s+saves|this\s+ensures|which\s+helps|which\s+reduces|which\s+increases|which\s+improves|which\s+prevents|which\s+saves|which\s+allows|which\s+enables|so\s+(?:they|it|the|customers|staff|employees|sales|profit|profits|costs|production|output))\b/gi;
+        const cmpRegex = /\b(whereas|while|whilst|compared\s+to|on\s+the\s+other\s+hand|unlike|however|in\s+contrast|both|similarly)\b/gi;
+        const devMatches = (answer.match(devRegex) || []).length;
+        const cmpMatches = (answer.match(cmpRegex) || []).length;
+
+        const baseWordsPerPoint = isExplainLikeCmd ? 5 : 4;
+        const maxPointsByWords = wordCount < 4 ? 0 : Math.max(1, Math.floor(wordCount / baseWordsPerPoint));
+        distinctPointsWritten = Math.min(rawPoints, maxPointsByWords);
+
+        // On explain/discuss/justify/compare, 1 connector per point is part of the base mark;
+        // additional connectors + depth earn SQA development marks.
+        const rawExtraDevs = isExplainLikeCmd
+          ? Math.max(0, (devMatches + Math.max(0, cmpMatches - distinctPointsWritten)) - distinctPointsWritten)
+          : devMatches;
+        const maxDevsByWords = Math.max(0, Math.floor((wordCount - distinctPointsWritten * baseWordsPerPoint) / 8));
+        validDevelopments = Math.min(rawExtraDevs, maxDevsByWords);
+        maxMarksFromStructure = distinctPointsWritten + validDevelopments;
+      }
+    }
 
     if (primaryCmd.includes("explain")) {
       if (!hasExplainConnectors && wordCount < 14) {
@@ -176,32 +238,79 @@
         commandAdvice = "Command Word Check (COMPARE): Great use of comparative language ('whereas' / 'both')!";
       }
     } else if (primaryCmd.includes("describe") || primaryCmd.includes("outline")) {
-      if (wordCount < 5 * Math.min(maxMarks, Math.max(1, awardedPoints.length))) {
+      if (wordCount < 4 * Math.min(maxMarks, Math.max(1, awardedPoints.length))) {
         commandPassed = false;
         commandAdvice = "Command Word Check (DESCRIBE): Avoid writing 1-word labels. Write a full sentence stating what each point is and how it works.";
       } else {
         commandAdvice = "Command Word Check (DESCRIBE): Good descriptive detail provided.";
       }
-    } else if (primaryCmd.includes("+")) {
-      const parts = primaryCmd.split("+").map(s => s.trim());
+    } else if (primaryCmd.includes("+") || primaryCmd.includes("multicommand")) {
+      const parts = primaryCmd.includes("+") ? primaryCmd.split("+").map(s => s.trim()) : ["both parts"];
       if (wordCount < 10) {
         commandPassed = false;
-        commandAdvice = `Command Word Check (${parts.join(" & ").toUpperCase()}): Remember this is a two-part command question! Clearly label both '${parts[0]}' and '${parts[1]}' so you earn marks for both parts.`;
+        commandAdvice = `Command Word Check (${parts.join(" & ").toUpperCase()}): Remember this is a multi-part command question! Clearly develop each point so you earn marks for all parts.`;
       } else {
-        commandAdvice = `Command Word Check (${parts.join(" & ").toUpperCase()}): Good effort addressing both parts of the question.`;
+        commandAdvice = `Command Word Check (${parts.join(" & ").toUpperCase()}): Good effort addressing all parts of the question.`;
       }
     } else {
       commandAdvice = `Command Word Check (${primaryCmd.toUpperCase()}): Direct, distinct points credited in line with SQA marking instructions.`;
     }
 
     let marks = Math.min(maxMarks, awardedPoints.length);
+    let depthAdvice = "";
+
+    // Credit genuine SQA development marks when a pupil develops a valid matched point deeply
+    // (skip when the question explicitly demands N separate named categories/comparisons)
+    const requiresDistinctItemsOnly = /\b(three sectors|3 sectors|private,?\s*public|primary,?\s*secondary|both|two different|three different|four different)\b/i.test(question.text || "");
+    const hasBusinessImpact = /\b(profit|sales|revenue|turnover|costs?|expenses?|reputation|image|customers?|consumers?|motivat|morale|productiv|efficien|quality|waste|errors?|mistakes?|loyalty|retention|absenteeism|market share|competit|cash flow|liquidity|survival|growth|demand|output|service|brand)\b/i.test(expandedAnswer);
+    if (
+      maxMarks >= 2 &&
+      !isPureIdentifyCmd &&
+      !isCalcCmd &&
+      !primaryCmd.includes("compare") &&
+      !primaryCmd.includes("distinguish") &&
+      !requiresDistinctItemsOnly &&
+      marks >= 1 &&
+      marks < maxMarks &&
+      validDevelopments >= 1 &&
+      hasBusinessImpact
+    ) {
+      const devBonus = Math.min(maxMarks - marks, validDevelopments, Math.max(1, awardedPoints.length));
+      if (devBonus > 0 && marks + devBonus <= maxMarksFromStructure) {
+        marks += devBonus;
+        awardedPoints.push(`SQA Development mark credited (×${devBonus}): clear cause → business impact development chain.`);
+      }
+    }
+
+    // Enforce multi-mark point/development requirement: never award 3/3 for a single undeveloped point
+    if (maxMarks >= 2 && !isCalcCmd && marks > maxMarksFromStructure) {
+      marks = Math.max(0, maxMarksFromStructure);
+      if (awardedPoints.length > marks) {
+        awardedPoints.length = marks;
+      }
+      commandPassed = false;
+      if (isPureIdentifyCmd) {
+        depthAdvice = `Marks Check (${maxMarks} marks): You gave ${distinctPointsWritten} ${distinctPointsWritten === 1 ? "point" : "points"}. For a ${maxMarks}-mark Identify question, list ${maxMarks} separate points.`;
+      } else {
+        const needed = maxMarks - marks;
+        depthAdvice = `Marks Check (${maxMarks} marks): A ${maxMarks}-mark SQA answer needs ${maxMarks} separate points OR clearly developed points (e.g. "which means that… leading to…"). Add ${needed} more distinct ${needed === 1 ? "point" : "points"} or develop your existing ${marks === 1 ? "point" : "points"} further for full marks.`;
+      }
+      commandAdvice = depthAdvice;
+    } else if (maxMarks >= 2 && !isCalcCmd && !isPureIdentifyCmd && marks < maxMarks && maxMarksFromStructure < maxMarks && wordCount > 0) {
+      const needed = maxMarks - maxMarksFromStructure;
+      depthAdvice = `Marks Tip (${maxMarks} marks): To reach ${maxMarks}/${maxMarks}, aim for ${maxMarks} separate points or develop your points further using "which means that… leading to…" (${needed} more ${needed === 1 ? "point/development" : "points/developments"} needed).`;
+    }
+
     if (marks > 0 && !commandPassed && (primaryCmd === "explain" || primaryCmd === "compare") && wordCount < 8) {
       marks = Math.max(0, marks - 1);
+      if (awardedPoints.length > marks) awardedPoints.length = marks;
     }
 
     const percentage = Math.round((marks / maxMarks) * 100);
     const improvements = [];
-    if (!commandPassed && commandAdvice) {
+    if (depthAdvice) {
+      improvements.push(depthAdvice);
+    } else if (!commandPassed && commandAdvice) {
       improvements.push(commandAdvice);
     }
     for (const mp of missingPoints.slice(0, Math.max(1, maxMarks - marks + 1))) {
@@ -210,7 +319,7 @@
 
     let feedback = "";
     if (marks === maxMarks) {
-      feedback = `Full marks (${marks}/${maxMarks})! Your answer matches the SQA marking instructions and applies the '${primaryCmd.toUpperCase()}' command word effectively.`;
+      feedback = `Full marks (${marks}/${maxMarks})! Your answer matches the SQA marking instructions with enough distinct/developed points and applies the '${primaryCmd.toUpperCase()}' command word effectively.`;
     } else if (marks > 0) {
       feedback = `You scored ${marks} out of ${maxMarks} (${percentage}%). ${commandAdvice} Review the missing marking points below to reach full marks.`;
     } else {
@@ -2069,10 +2178,21 @@
 
   function renderAnswerToolsRow(opts = {}) {
     const locked = Boolean(opts.locked);
+    const marks = Number(opts.marks) || 0;
+    const cmd = String(opts.command || "").toLowerCase().trim();
+    const isPureId = /^(identify|state|name|give)$/.test(cmd);
+    const isCalc = cmd.includes("calculate");
+    let markTip = "";
+    if (!locked && marks >= 2 && !isCalc) {
+      markTip = isPureId
+        ? `🎯 ${marks} marks: give ${marks} separate points`
+        : `🎯 ${marks} marks: give ${marks} separate points OR develop your points ("which means that… leading to…")`;
+    }
     return `
       <div class="answer-tools-row no-print">
         ${!locked ? `<button type="button" class="btn-tool" data-dictate-answer="1" title="Dictate your answer using your microphone (UK English)">🎤 Dictate Answer</button>` : ""}
         <button type="button" class="btn-tool" data-read-my-answer="1" title="Listen to your own written answer read aloud to check for sense and spelling">🔊 Read My Answer</button>
+        ${markTip ? `<span style="font-size:12px;font-weight:700;color:#4338ca;background:#eef2ff;border:1px solid #c7d2fe;padding:4px 9px;border-radius:999px;">${escapeHtml(markTip)}</span>` : ""}
       </div>
     `;
   }
@@ -2262,9 +2382,9 @@
                 </div>
 
                 <label for="drill-answer-box" style="font-weight:600;font-size:13.5px;display:block;margin-bottom:6px;">
-                  Your answer (aim for ${currentQ.marks} distinct ${currentQ.marks === 1 ? "point" : "points"}):
+                  Your answer (aim for ${currentQ.marks} distinct ${currentQ.marks === 1 ? "point" : "points"}${currentQ.marks >= 2 ? " or developed points" : ""}):
                 </label>
-                ${renderAnswerToolsRow()}
+                ${renderAnswerToolsRow({ marks: currentQ.marks, command: currentQ.primaryCommand })}
                 <textarea
                   id="drill-answer-box"
                   rows="4"
@@ -2796,7 +2916,7 @@
 
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0 12px 0;"><h3 style="font-size:18px;margin:0;flex:1;">${escapeHtml(currentQ.text)}</h3><button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${currentQ.text} (${currentQ.marks} ${currentQ.marks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" aria-label="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button></div>
 
-            ${renderAnswerToolsRow()}
+            ${renderAnswerToolsRow({ marks: currentQ.marks, command: currentQ.primaryCommand })}
             <textarea
               id="prac-answer-box"
               rows="5"
@@ -2922,7 +3042,7 @@
                     ` : ""}
                   </div>
                 ` : ""}
-                ${renderAnswerToolsRow()}
+                ${renderAnswerToolsRow({ marks: q.marks, command: q.command || q.primaryCommand || (qText.split(/\s+/)[0] || "") })}
                 <textarea
                   rows="4"
                   data-case-input="${escapeHtml(key)}"
@@ -3074,7 +3194,7 @@
                     Draw the diagram on paper first. Type the features and labels you included for an indicative online checklist, then ask your teacher to check the actual drawing.
                   </p>
                 ` : ""}
-                ${renderAnswerToolsRow({ locked: Boolean(existingSub) })}
+                ${renderAnswerToolsRow({ locked: Boolean(existingSub), marks: hw.marks, command: hw.command || hw.primaryCommand || (qText.split(/\s+/)[0] || "") })}
                 <textarea
                   rows="4"
                   data-hw-input="${escapeHtml(hw.id)}"
@@ -4540,7 +4660,7 @@
                   <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${idx + 1}. ${q.text} (${q.marks} ${q.marks === 1 ? "mark" : "marks"})`)}">🔊 Read Aloud</button>
                 </div>
                 <h4 style="margin:6px 0 10px 0;font-size:16px;">${escapeHtml(q.text)}</h4>
-                ${renderAnswerToolsRow()}
+                ${renderAnswerToolsRow({ marks: q.marks, command: q.primaryCommand })}
                 <textarea rows="4" data-exam-input="${escapeHtml(q.id)}" placeholder="Type your SQA exam answer here...">${escapeHtml(ans)}</textarea>
                 ${res ? renderFeedbackCard(res, q) : ""}
               </div>
@@ -5079,7 +5199,7 @@
                     <div style="font-weight:700;font-size:14px;flex:1;">1(${partLetter}) ${escapeHtml(qText)} <span class="badge badge-primary">${qMarks} ${qMarks === 1 ? "mark" : "marks"}</span></div>
                     <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question 1 ${partLetter}. ${qText} (${qMarks} ${qMarks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
                   </div>
-                  ${renderAnswerToolsRow()}
+                  ${renderAnswerToolsRow({ marks: qMarks, command: q.primaryCommand || q.command || (qText.split(/\s+/)[0] || "") })}
                   <textarea rows="3" data-mock-q="${qKey}" onpaste="return false;" placeholder="Type your SQA answer here..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;">${escapeHtml(state.mockAnswers[qKey] || "")}</textarea>
                   ${res ? `<div style="margin-top:6px;font-size:13px;font-weight:700;color:${res.marks === res.marksAvailable ? "#15803d" : "#b45309"};">Marked: ${res.marks} / ${res.marksAvailable} marks</div>` : ""}
                 </div>
@@ -5105,7 +5225,7 @@
                       <div style="font-weight:700;font-size:14px;flex:1;">${sIdx + 2}(${partLetter}) ${escapeHtml(qText)} <span class="badge badge-primary">${qMarks} ${qMarks === 1 ? "mark" : "marks"}</span></div>
                       <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`Question ${sIdx + 2} ${partLetter}. ${qText} (${qMarks} ${qMarks === 1 ? "mark" : "marks"})`)}" title="Read question aloud" style="white-space:nowrap;">🔊 Read Aloud</button>
                     </div>
-                    ${renderAnswerToolsRow()}
+                    ${renderAnswerToolsRow({ marks: qMarks, command: q.primaryCommand || q.command || (qText.split(/\s+/)[0] || "") })}
                     <textarea rows="3" data-mock-q="${qKey}" onpaste="return false;" placeholder="Type your SQA answer here..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;">${escapeHtml(state.mockAnswers[qKey] || "")}</textarea>
                     ${res ? `<div style="margin-top:6px;font-size:13px;font-weight:700;color:${res.marks === res.marksAvailable ? "#15803d" : "#b45309"};">Marked: ${res.marks} / ${res.marksAvailable} marks</div>` : ""}
                   </div>
