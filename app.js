@@ -297,7 +297,8 @@
       readSpeed: 0.96,
       pendingCloudQueue: [],
       hwDraftsByPupil: {},
-      readTeacherMessageIds: []
+      readTeacherMessageIds: [],
+      weakQuizRecentIds: []
     };
   }
 
@@ -325,7 +326,8 @@
         readSpeed: Number(state.readSpeed) || 0.96,
         pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : [],
         hwDraftsByPupil: state.hwDraftsByPupil || {},
-        readTeacherMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : []
+        readTeacherMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : [],
+        weakQuizRecentIds: Array.isArray(state.weakQuizRecentIds) ? state.weakQuizRecentIds.slice(-40) : []
       }));
     } catch {}
   }
@@ -397,6 +399,8 @@
     examRunning: false,
     weakQuizMode: false,
     weakQuizFocus: "",
+    weakQuizRecentIds: Array.isArray(saved.weakQuizRecentIds) ? saved.weakQuizRecentIds.slice(-40) : [],
+    weakQuizSetNumber: 0,
     speakingText: "",
  // 'dashboard' | 'drills' | 'lessons' | 'practice' | 'cases' | 'homework' | 'progress' | 'teacher'
 
@@ -4323,7 +4327,10 @@
 
   function startMiniExam() {
     if (state.examTimerId) clearInterval(state.examTimerId);
-    const pool = [...(DATA.questions || [])].sort(() => Math.random() - 0.5);
+    const prevIds = new Set((state.examQuestions || []).map(q => q.id));
+    const allQs = [...(DATA.questions || [])];
+    const freshQs = allQs.filter(q => !prevIds.has(q.id));
+    const pool = (freshQs.length >= 4 ? freshQs : allQs).sort(() => Math.random() - 0.5);
     const picked = [];
     let totalM = 0;
     for (const q of pool) {
@@ -4354,37 +4361,87 @@
       }
     }, 1000);
     render();
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
   }
 
   function startWeakestQuiz() {
     if (state.examTimerId) clearInterval(state.examTimerId);
     const analytics = computeAnalytics();
     const myAttempts = getUserAttempts();
-    const weakSubtopics = (analytics.subtopicStats || []).slice(0, 4).map(s => String(s.subtopic || "").toLowerCase());
-    const weakCommands = (analytics.weakestCommands || []).slice(0, 2).map(c => String(c.key || "").toLowerCase());
-    const masteredQIds = new Set(myAttempts.filter(a => (Number(a.percentage) || 0) >= 85).map(a => a.questionId));
-    const strugglingQIds = new Set(myAttempts.filter(a => (Number(a.percentage) || 0) < 70).map(a => a.questionId));
+    const weakSubtopics = (analytics.subtopicStats || []).slice(0, 6).map(s => String(s.subtopic || "").toLowerCase());
+    const weakCommands = (analytics.weakestCommands || []).slice(0, 3).map(c => String(c.key || "").toLowerCase());
 
-    const scored = (DATA.questions || []).map(q => {
-      let priority = Math.random() * 1.5;
+    // Use each pupil's LATEST attempt per question so improved/mastered questions don't repeat forever
+    const latestByQId = new Map();
+    [...myAttempts]
+      .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
+      .forEach(a => {
+        if (a && a.questionId) latestByQId.set(a.questionId, a);
+      });
+    const masteredQIds = new Set();
+    const strugglingQIds = new Set();
+    latestByQId.forEach((a, qId) => {
+      const pct = Number(a.percentage) || 0;
+      if (pct >= 85) masteredQIds.add(qId);
+      else if (pct < 70) strugglingQIds.add(qId);
+    });
+
+    // Exclude the immediately previous set AND recently served Weakest-5 questions so every new set is fresh
+    const prevSetIds = new Set((state.examQuestions || []).map(q => q.id));
+    const recentList = Array.isArray(state.weakQuizRecentIds) ? state.weakQuizRecentIds.filter(Boolean) : [];
+    const recentSet = new Set(recentList);
+    const allQuestions = DATA.questions || [];
+    let resetRotation = false;
+    let candidatePool = allQuestions.filter(q => !prevSetIds.has(q.id) && !recentSet.has(q.id));
+    if (candidatePool.length < 5) {
+      resetRotation = true;
+      candidatePool = allQuestions.filter(q => !prevSetIds.has(q.id));
+    }
+    if (candidatePool.length < 5) {
+      candidatePool = allQuestions;
+    }
+
+    const scored = candidatePool.map(q => {
+      let priority = Math.random() * 2.5;
       const qSub = String(q.subtopic || "").toLowerCase();
       const qCmd = getQuestionDrillCategory(q);
-      if (strugglingQIds.has(q.id)) priority += 6;
       const subIdx = weakSubtopics.indexOf(qSub);
-      if (subIdx >= 0) priority += (5 - subIdx);
-      if (weakCommands.includes(qCmd)) priority += 3;
-      if (masteredQIds.has(q.id)) priority -= 4;
-      return { q, priority };
+      if (subIdx >= 0) priority += (7 - subIdx);
+      const cmdIdx = weakCommands.indexOf(qCmd);
+      if (cmdIdx >= 0) priority += (4 - cmdIdx);
+      if (strugglingQIds.has(q.id)) priority += 3.5;
+      else if (!latestByQId.has(q.id)) priority += 2;
+      if (masteredQIds.has(q.id)) priority -= 5;
+      return { q, priority, qSub };
     }).sort((a, b) => b.priority - a.priority);
 
+    // Pick 5 distinct questions, preferring variety (max 2 per subtopic on first pass)
     const picked = [];
     const seenIds = new Set();
+    const subtopicCounts = {};
     for (const item of scored) {
       if (picked.length >= 5) break;
       if (seenIds.has(item.q.id)) continue;
+      const count = subtopicCounts[item.qSub] || 0;
+      if (count >= 2) continue;
       seenIds.add(item.q.id);
+      subtopicCounts[item.qSub] = count + 1;
       picked.push(item.q);
     }
+    if (picked.length < 5) {
+      for (const item of scored) {
+        if (picked.length >= 5) break;
+        if (seenIds.has(item.q.id)) continue;
+        seenIds.add(item.q.id);
+        picked.push(item.q);
+      }
+    }
+
+    // Record served IDs in rolling history (keeps up to 8 consecutive fresh sets = 40 unique questions)
+    const nextHistory = (resetRotation ? [] : recentList).concat(picked.map(q => q.id)).slice(-40);
+    state.weakQuizRecentIds = nextHistory;
+    state.weakQuizSetNumber = (Number(state.weakQuizSetNumber) || 0) + 1;
+    saveLocalState();
 
     const focusParts = [];
     if (analytics.subtopicStats?.[0]) focusParts.push(analytics.subtopicStats[0].subtopic);
@@ -4392,8 +4449,8 @@
 
     state.weakQuizMode = true;
     state.weakQuizFocus = focusParts.length
-      ? `Focusing on your priority areas: ${focusParts.join(" · ")}`
-      : "Smart 5-question cross-topic diagnostic set (complete these so the hub can pinpoint your weakest areas!)";
+      ? `Set #${state.weakQuizSetNumber} (5 fresh questions) · Focusing on your priority areas: ${focusParts.join(" · ")}`
+      : `Set #${state.weakQuizSetNumber} · Smart 5-question cross-topic diagnostic set (complete these so the hub can pinpoint your weakest areas!)`;
     state.examQuestions = picked;
     state.examAnswers = {};
     state.examResults = null;
@@ -4415,6 +4472,7 @@
       }
     }, 1000);
     render();
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
   }
 
   function renderMiniExamTab() {
@@ -4458,7 +4516,12 @@
         ${state.examResults ? `
           <div class="feedback-box ${state.examResults.pct >= 70 ? "full-marks" : state.examResults.pct >= 50 ? "partial-marks" : "zero-marks"}" style="margin-bottom:16px;">
             <h3 style="margin:0 0 6px 0;">${state.weakQuizMode ? "Targeted Revision" : "SQA Sprint"} Result: ${state.examResults.earned} / ${state.examResults.total} marks (${state.examResults.pct}%) — Estimated SQA Band: ${state.examResults.grade}</h3>
-            <p style="margin:0;font-size:13.5px;">Review your individual SQA model answers below to see how to push into Grade A (70%+).</p>
+            <p style="margin:0 0 10px 0;font-size:13.5px;">Review your individual SQA model answers below to see how to push into Grade A (70%+), then try a fresh set of questions.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${state.weakQuizMode
+                ? `<button type="button" class="btn btn-primary btn-sm" data-new-weakest-quiz="1">🎯 Next Weakest-5 Set (5 Fresh Questions)</button>`
+                : `<button type="button" class="btn btn-primary btn-sm" data-start-mini-exam="1">↻ Start Another SQA Sprint</button>`}
+            </div>
           </div>
         ` : ""}
 
@@ -4488,10 +4551,16 @@
         ${!state.examResults ? `
           <div style="margin-top:16px;">
             <button type="button" class="btn btn-primary" id="btn-submit-mini-exam" style="width:100%;padding:13px;font-size:15px;">
-              ✓ Finish &amp; Mark My SQA Sprint
+              ✓ Finish &amp; Mark My ${state.weakQuizMode ? "Weakest-5 Set" : "SQA Sprint"}
             </button>
           </div>
-        ` : ""}
+        ` : `
+          <div style="margin-top:16px;">
+            ${state.weakQuizMode
+              ? `<button type="button" class="btn btn-primary" data-new-weakest-quiz="1" style="width:100%;padding:13px;font-size:15px;">🎯 Start Next Weakest-5 Set (5 Fresh Questions)</button>`
+              : `<button type="button" class="btn btn-primary" data-start-mini-exam="1" style="width:100%;padding:13px;font-size:15px;">↻ Start Another 15-Minute SQA Sprint</button>`}
+          </div>
+        `}
       </section>
     `;
   }
@@ -5970,8 +6039,10 @@
 
     document.getElementById("btn-launch-mini-exam")?.addEventListener("click", startMiniExam);
     document.getElementById("btn-start-mini-exam")?.addEventListener("click", startMiniExam);
+    document.querySelectorAll("[data-start-mini-exam]").forEach(btn => btn.addEventListener("click", startMiniExam));
     document.getElementById("btn-launch-weakest-quiz")?.addEventListener("click", startWeakestQuiz);
     document.getElementById("btn-new-weakest-quiz")?.addEventListener("click", startWeakestQuiz);
+    document.querySelectorAll("[data-new-weakest-quiz]").forEach(btn => btn.addEventListener("click", startWeakestQuiz));
 
     document.querySelectorAll("[data-exam-input]").forEach(box => {
       box.addEventListener("input", e => {
