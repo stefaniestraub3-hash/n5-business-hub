@@ -510,6 +510,22 @@
     weakQuizFocus: "",
     weakQuizRecentIds: Array.isArray(saved.weakQuizRecentIds) ? saved.weakQuizRecentIds.slice(-40) : [],
     weakQuizSetNumber: 0,
+    // Grade Booster & Multiple Choice Quizzer state
+    boosterSubTab: "banned",
+    boosterFlippedCards: {},
+    boosterOpenRules: { "cmd-identify": true },
+    boosterFixAnswers: {},
+    quizzerTopic: "ALL",
+    quizzerLength: 10,
+    quizzerQuestions: [],
+    quizzerIndex: 0,
+    quizzerSelected: null,
+    quizzerScore: 0,
+    quizzerStreak: 0,
+    quizzerBestStreak: 0,
+    quizzerHistory: [],
+    quizzerDone: false,
+    quizzerRecentIds: [],
     speakingText: "",
  // 'dashboard' | 'drills' | 'lessons' | 'practice' | 'cases' | 'homework' | 'progress' | 'teacher'
 
@@ -4748,6 +4764,563 @@
     `;
   }
 
+  function renderGradeBoosterTab() {
+    const BDATA = window.BOOSTER_QUIZ_DATA || {
+      badgeText: "QUALIFICATIONS SCOTLAND",
+      title: "🚀 Grade Booster & Exam Trap Fixer",
+      subtitle: "Turn 0-Mark Traps into Easy Exam Marks!",
+      bannedWords: [],
+      commandRules: [],
+      topicTraps: {},
+      fixTheTrap: []
+    };
+    const subTab = state.boosterSubTab || "banned";
+    const flipped = state.boosterFlippedCards || {};
+    const openRules = state.boosterOpenRules || {};
+    const fixAnswers = state.boosterFixAnswers || {};
+
+    const topicTabs = [
+      { key: "banned", label: "🚫 1. Banned Words & Hacks" },
+      { key: "Understanding Business", label: "🏢 2. Understanding Business" },
+      { key: "Management of Marketing", label: "📣 3. Marketing" },
+      { key: "Management of Operations", label: "⚙️ 4. Operations" },
+      { key: "Management of People", label: "👥 5. People" },
+      { key: "Management of Finance", label: "💷 6. Finance" },
+      { key: "fix", label: "🔧 7. Fix the Trap!" }
+    ];
+
+    const renderBannedAndRules = () => {
+      const bwList = BDATA.bannedWords || [];
+      const allBwFlipped = bwList.length > 0 && bwList.every(c => flipped[c.id]);
+      const rules = BDATA.commandRules || [];
+      const allRulesOpen = rules.length > 0 && rules.every(r => openRules[r.id]);
+
+      return `
+        <div class="booster-card-panel">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#f87171;text-transform:uppercase;">
+                FLAGGED IN 2024 &amp; 2025 SQA COURSE REPORTS
+              </div>
+              <h3 style="margin:3px 0 4px 0;font-size:18px;color:#ffffff;">🚫 The ${bwList.length} Banned Exam Words (Tap Each Card to Flip!)</h3>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;">Writing these vague words gets <strong style="color:#fca5a5;">0 marks</strong> in the exam. Tap any red warning card to reveal the <strong style="color:#6ee7b7;">Green Marks-Winner!</strong></p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-booster-flip-all" style="background:#2563eb;border-color:#3b82f6;color:#fff;">
+              🔄 ${allBwFlipped ? "Reset All Cards" : "Flip All Cards"}
+            </button>
+          </div>
+
+          <div class="banned-grid">
+            ${bwList.map(card => {
+              const isFlipped = Boolean(flipped[card.id]);
+              return `
+                <button type="button" class="trap-flip-card ${isFlipped ? "trap-flipped" : "trap-front"}" data-flip-trap="${escapeHtml(card.id)}">
+                  ${!isFlipped ? `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span style="font-size:11px;font-weight:800;background:rgba(239,68,68,0.28);border:1px solid #f87171;color:#fecaca;padding:2px 8px;border-radius:999px;">✕ ${escapeHtml(card.badge)}</span>
+                      <span style="font-size:11px;font-weight:700;color:#fde68a;">👆 Tap to Fix</span>
+                    </div>
+                    <div style="font-size:22px;font-weight:900;color:#ffffff;margin-top:4px;">${escapeHtml(card.word)}</div>
+                    <div style="margin-top:auto;padding:9px 10px;border-radius:10px;background:rgba(15,23,42,0.45);border:1px solid rgba(248,113,113,0.4);font-size:12.5px;line-height:1.45;color:#fecaca;">
+                      ${escapeHtml(card.trapExample)}
+                    </div>
+                  ` : `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.28);border:1px solid #34d399;color:#a7f3d0;padding:2px 8px;border-radius:999px;">✓ GREEN MARKS-WINNER</span>
+                      <span style="font-size:11px;font-weight:700;color:#a7f3d0;">↩ Tap to flip back</span>
+                    </div>
+                    <div style="font-size:15.5px;font-weight:800;color:#ffffff;">${escapeHtml(card.winnerTitle)}</div>
+                    <div class="trap-chip-row">
+                      ${(card.replacements || []).map(r => `<span class="trap-chip">${escapeHtml(r)}</span>`).join("")}
+                    </div>
+                    <div style="font-size:12.5px;line-height:1.45;color:#d1fae5;background:rgba(15,23,42,0.4);padding:8px 10px;border-radius:8px;border:1px solid rgba(52,211,153,0.35);">
+                      ${escapeHtml(card.winnerExample)}
+                    </div>
+                  `}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <div class="booster-card-panel">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#fbbf24;text-transform:uppercase;">
+                1-TAP COMMAND WORD RESCUE
+              </div>
+              <h3 style="margin:3px 0 4px 0;font-size:18px;color:#ffffff;">🔑 The ${rules.length} Command Word Golden Rules</h3>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;">Tap each command word to see the exact SQA golden rule &amp; sentence starter that unlocks the mark.</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-booster-toggle-rules" style="background:#2563eb;border-color:#3b82f6;color:#fff;">
+              📂 ${allRulesOpen ? "Collapse All" : "Expand All"}
+            </button>
+          </div>
+
+          <div>
+            ${rules.map(r => {
+              const isOpen = Boolean(openRules[r.id]);
+              return `
+                <div class="cmd-rule-item">
+                  <button type="button" class="cmd-rule-btn" data-toggle-rule="${escapeHtml(r.id)}">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                      <span style="display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:900;background:${r.color};color:#ffffff;letter-spacing:0.03em;">
+                        ${escapeHtml(r.num)}. ${escapeHtml(r.tag)}
+                      </span>
+                      <span style="font-size:14px;font-weight:700;color:#f1f5f9;">${escapeHtml(r.summary)}</span>
+                    </div>
+                    <span style="font-size:18px;font-weight:800;color:#94a3b8;">${isOpen ? "−" : "+"}</span>
+                  </button>
+                  ${isOpen ? `
+                    <div class="cmd-rule-body">
+                      <p style="margin:10px 0 8px 0;color:#fde68a;font-weight:700;">⚡ Golden Rule: <span style="color:#f8fafc;font-weight:600;">${escapeHtml(r.rule)}</span></p>
+                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+                        <div style="padding:8px 10px;border-radius:8px;background:rgba(30,41,59,0.85);border:1px solid #334155;">
+                          <div style="font-size:11px;font-weight:800;color:#38bdf8;text-transform:uppercase;margin-bottom:3px;">Sentence Starter</div>
+                          <div style="font-size:12.5px;white-space:pre-line;color:#e2e8f0;">${escapeHtml(r.starter)}</div>
+                        </div>
+                        <div style="padding:8px 10px;border-radius:8px;background:rgba(6,78,59,0.45);border:1px solid rgba(52,211,153,0.4);">
+                          <div style="font-size:11px;font-weight:800;color:#6ee7b7;text-transform:uppercase;margin-bottom:3px;">Full-Mark Example</div>
+                          <div style="font-size:12.5px;color:#ecfdf5;">${escapeHtml(r.example)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    };
+
+    const renderTopicTraps = (topicName) => {
+      const traps = (BDATA.topicTraps && BDATA.topicTraps[topicName]) || [];
+      const allFlipped = traps.length > 0 && traps.every(t => flipped[t.id]);
+      return `
+        <div class="booster-card-panel">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#f87171;text-transform:uppercase;">
+                COMMON EXAM TRAPS · ${escapeHtml(topicName.toUpperCase())}
+              </div>
+              <h3 style="margin:3px 0 4px 0;font-size:18px;color:#ffffff;">⚠️ Tap Each Red Trap to Reveal the SQA Marks-Winner!</h3>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;">Spot the exact mistakes pupils lose marks on in ${escapeHtml(topicName)} and memorise the winning phrasing.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="btn-booster-flip-all" style="background:#2563eb;border-color:#3b82f6;color:#fff;">
+                🔄 ${allFlipped ? "Reset Cards" : "Flip All"}
+              </button>
+              <button type="button" class="btn btn-sm" data-launch-topic-quiz="${escapeHtml(topicName)}" style="background:#10b981;border-color:#34d399;color:#fff;font-weight:700;">
+                🎯 Quiz Me on This Topic →
+              </button>
+            </div>
+          </div>
+
+          <div class="banned-grid">
+            ${traps.map((t, idx) => {
+              const isFlipped = Boolean(flipped[t.id]);
+              return `
+                <button type="button" class="trap-flip-card ${isFlipped ? "trap-flipped" : "trap-front"}" data-flip-trap="${escapeHtml(t.id)}">
+                  ${!isFlipped ? `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <span style="font-size:11px;font-weight:800;background:rgba(239,68,68,0.28);border:1px solid #f87171;color:#fecaca;padding:2px 8px;border-radius:999px;">✕ EXAM TRAP ${idx + 1}</span>
+                      <span style="font-size:11px;font-weight:700;color:#fde68a;">👆 Tap to Fix</span>
+                    </div>
+                    <div style="font-size:16px;font-weight:800;color:#ffffff;line-height:1.35;">${escapeHtml(t.trapTitle)}</div>
+                    <div style="margin-top:auto;padding:9px 10px;border-radius:10px;background:rgba(15,23,42,0.45);border:1px solid rgba(248,113,113,0.4);font-size:12.5px;line-height:1.45;color:#fecaca;">
+                      ${escapeHtml(t.trapDetail)}
+                    </div>
+                  ` : `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <span style="font-size:11px;font-weight:800;background:rgba(16,185,129,0.28);border:1px solid #34d399;color:#a7f3d0;padding:2px 8px;border-radius:999px;">✓ MARKS-WINNER</span>
+                      <span style="font-size:11px;font-weight:700;color:#a7f3d0;">↩ Tap to flip back</span>
+                    </div>
+                    <div style="font-size:15.5px;font-weight:800;color:#ffffff;">${escapeHtml(t.winnerTitle)}</div>
+                    <div style="margin-top:auto;font-size:12.5px;line-height:1.5;color:#d1fae5;background:rgba(15,23,42,0.4);padding:9px 10px;border-radius:8px;border:1px solid rgba(52,211,153,0.35);">
+                      ${escapeHtml(t.winnerDetail)}
+                    </div>
+                  `}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    };
+
+    const renderFixTheTrap = () => {
+      const items = BDATA.fixTheTrap || [];
+      const answeredCount = items.filter(it => fixAnswers[it.id] !== undefined).length;
+      const correctCount = items.filter(it => fixAnswers[it.id] === it.correctIndex).length;
+      return `
+        <div class="booster-card-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#34d399;text-transform:uppercase;">
+                INTERACTIVE EXAM TRAP CHALLENGE
+              </div>
+              <h3 style="margin:3px 0 4px 0;font-size:18px;color:#ffffff;">🔧 Fix the 0-Mark Answer!</h3>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;">Read each 0-mark pupil answer below and tap the <strong style="color:#6ee7b7;">Green Marks-Winner</strong> rewrite.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px;background:rgba(16,185,129,0.22);border:1px solid #34d399;color:#a7f3d0;">
+                Score: ${correctCount} / ${items.length} (${answeredCount} tried)
+              </span>
+              ${answeredCount > 0 ? `<button type="button" class="btn btn-sm" id="btn-reset-fix-trap" style="background:#334155;border-color:#475569;color:#fff;">↻ Try Again</button>` : ""}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            ${items.map((item, idx) => {
+              const chosen = fixAnswers[item.id];
+              const isAnswered = chosen !== undefined;
+              return `
+                <div style="padding:14px;border-radius:12px;background:rgba(15,23,42,0.75);border:1px solid #334155;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#1d4ed8;color:#fff;">#${idx + 1} · ${escapeHtml(item.command)}</span>
+                    <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#334155;color:#cbd5e1;">${escapeHtml(item.topic)}</span>
+                  </div>
+                  <div style="font-size:15px;font-weight:700;color:#ffffff;margin-bottom:8px;">${escapeHtml(item.question)}</div>
+                  <div style="padding:8px 11px;border-radius:9px;background:rgba(127,29,29,0.45);border:1px solid #f87171;color:#fecaca;font-size:13px;margin-bottom:10px;">
+                    <strong>✕ 0-Mark Trap Answer:</strong> ${escapeHtml(item.badAnswer)}
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr;gap:7px;">
+                    ${item.options.map((opt, oIdx) => {
+                      let bg = "rgba(30,41,59,0.9)";
+                      let brd = "#475569";
+                      let col = "#f1f5f9";
+                      if (isAnswered) {
+                        if (oIdx === item.correctIndex) {
+                          bg = "rgba(6,95,70,0.75)";
+                          brd = "#34d399";
+                          col = "#ecfdf5";
+                        } else if (oIdx === chosen) {
+                          bg = "rgba(153,27,27,0.7)";
+                          brd = "#f87171";
+                          col = "#fef2f2";
+                        }
+                      }
+                      return `
+                        <button type="button" data-fix-id="${escapeHtml(item.id)}" data-fix-opt="${oIdx}" ${isAnswered ? "disabled" : ""} style="width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid ${brd};background:${bg};color:${col};font-size:13.5px;font-weight:600;cursor:${isAnswered ? "default" : "pointer"};font-family:inherit;line-height:1.45;">
+                          <strong>${String.fromCharCode(65 + oIdx)}.</strong> ${escapeHtml(opt)}
+                        </button>
+                      `;
+                    }).join("")}
+                  </div>
+                  ${isAnswered ? `
+                    <div style="margin-top:9px;padding:9px 11px;border-radius:9px;background:${chosen === item.correctIndex ? "rgba(6,78,59,0.55)" : "rgba(120,53,15,0.45)"};border:1px solid ${chosen === item.correctIndex ? "#34d399" : "#fbbf24"};font-size:13px;color:#f8fafc;">
+                      <strong>${chosen === item.correctIndex ? "✓ Spot on!" : "→ Better choice: Option " + String.fromCharCode(65 + item.correctIndex)}</strong> — ${escapeHtml(item.why)}
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    };
+
+    return `
+      <section class="booster-shell">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span style="font-size:11px;font-weight:900;letter-spacing:0.06em;padding:4px 10px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;">
+              ${escapeHtml(BDATA.badgeText)}
+            </span>
+            <h2 style="margin:0;font-size:21px;color:#ffffff;">${escapeHtml(BDATA.title)}</h2>
+          </div>
+          <span style="font-size:12.5px;font-weight:800;color:#6ee7b7;">${escapeHtml(BDATA.subtitle)}</span>
+        </div>
+
+        <div class="booster-subtabs">
+          ${topicTabs.map(t => `
+            <button type="button" class="booster-subtab ${subTab === t.key ? "active" : ""}" data-booster-subtab="${escapeHtml(t.key)}">
+              ${escapeHtml(t.label)}
+            </button>
+          `).join("")}
+        </div>
+
+        ${subTab === "banned" ? renderBannedAndRules() : ""}
+        ${subTab === "fix" ? renderFixTheTrap() : ""}
+        ${subTab !== "banned" && subTab !== "fix" ? renderTopicTraps(subTab) : ""}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid #334155;">
+          <span style="font-size:13px;color:#cbd5e1;">Ready to test your knowledge at speed?</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" data-tab="quizzer" style="background:#10b981;border-color:#34d399;color:#fff;font-weight:700;">🎯 Open Multiple Choice Quizzer →</button>
+            <button type="button" class="btn btn-sm" data-tab="drills" style="background:#7c3aed;border-color:#8b5cf6;color:#fff;font-weight:700;">⚡ Practise Command Word Drills →</button>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function buildQuizzerPool(topicFilter) {
+    const BDATA = window.BOOSTER_QUIZ_DATA || { mcqs: [] };
+    const curated = (BDATA.mcqs || []).map(item => ({ ...item, source: "curated" }));
+
+    // Also generate fresh definition MCQs from hub lessons so pupils never run out of questions
+    const allCards = getAllFlashcards();
+    const generated = [];
+    if (topicFilter !== "Exam Traps & Command Words" && allCards.length >= 4) {
+      allCards.forEach((card, idx) => {
+        if (topicFilter !== "ALL" && card.topic !== topicFilter) return;
+        const sameTopic = allCards.filter(c => c.term !== card.term && c.topic === card.topic);
+        const others = allCards.filter(c => c.term !== card.term);
+        const distractorPool = (sameTopic.length >= 3 ? sameTopic : others)
+          .slice()
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3);
+        if (distractorPool.length < 3) return;
+        generated.push({
+          id: `defq-${idx}-${card.term.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14)}`,
+          topic: card.topic,
+          q: `Which SQA key term matches this definition?\n"${card.meaning}"`,
+          options: [card.term, ...distractorPool.map(d => d.term)],
+          correct: 0,
+          explanation: `${card.term}: ${card.meaning}`,
+          source: "definition"
+        });
+      });
+    }
+
+    const filteredCurated = topicFilter === "ALL"
+      ? curated
+      : curated.filter(m => m.topic === topicFilter);
+
+    return { curated: filteredCurated, generated };
+  }
+
+  function shuffleMcqOptions(item) {
+    const tagged = (item.options || []).map((text, idx) => ({ text, isCorrect: idx === item.correct }));
+    for (let i = tagged.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+    }
+    return {
+      ...item,
+      options: tagged.map(t => t.text),
+      correct: tagged.findIndex(t => t.isCorrect)
+    };
+  }
+
+  function startQuizzer(customQuestions = null) {
+    let picked = [];
+    if (Array.isArray(customQuestions) && customQuestions.length) {
+      picked = customQuestions.map(shuffleMcqOptions);
+    } else {
+      const targetLen = Number(state.quizzerLength) || 10;
+      const { curated, generated } = buildQuizzerPool(state.quizzerTopic || "ALL");
+      const recentSet = new Set(state.quizzerRecentIds || []);
+
+      const freshCurated = curated.filter(q => !recentSet.has(q.id)).sort(() => Math.random() - 0.5);
+      const oldCurated = curated.filter(q => recentSet.has(q.id)).sort(() => Math.random() - 0.5);
+      const freshGen = generated.filter(q => !recentSet.has(q.id)).sort(() => Math.random() - 0.5);
+      const oldGen = generated.filter(q => recentSet.has(q.id)).sort(() => Math.random() - 0.5);
+
+      // Blend ~70% curated SQA scenario/trap MCQs + ~30% key-term MCQs (or 100% curated for Exam Traps)
+      const wantCurated = state.quizzerTopic === "Exam Traps & Command Words"
+        ? targetLen
+        : Math.min(curated.length, Math.ceil(targetLen * 0.7));
+      const chosen = [];
+      const usedIds = new Set();
+      const addFrom = (arr, limit) => {
+        for (const q of arr) {
+          if (chosen.length >= limit) break;
+          if (usedIds.has(q.id)) continue;
+          usedIds.add(q.id);
+          chosen.push(q);
+        }
+      };
+      addFrom(freshCurated, wantCurated);
+      addFrom(freshGen, targetLen);
+      addFrom(oldCurated, targetLen);
+      addFrom(oldGen, targetLen);
+
+      picked = chosen.sort(() => Math.random() - 0.5).map(shuffleMcqOptions);
+      state.quizzerRecentIds = [...(state.quizzerRecentIds || []), ...picked.map(q => q.id)].slice(-50);
+    }
+
+    state.quizzerQuestions = picked;
+    state.quizzerIndex = 0;
+    state.quizzerSelected = null;
+    state.quizzerScore = 0;
+    state.quizzerStreak = 0;
+    state.quizzerBestStreak = 0;
+    state.quizzerHistory = [];
+    state.quizzerDone = false;
+    state.activeTab = "quizzer";
+    render();
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
+  }
+
+  function renderQuizzerTab() {
+    const BDATA = window.BOOSTER_QUIZ_DATA || { level: "SQA", mcqs: [] };
+    const topicOptions = [
+      { value: "ALL", label: "All 5 Course Areas + Exam Traps (Mixed Blitz)" },
+      { value: "Exam Traps & Command Words", label: "🚫 Exam Traps & Command Words" },
+      ...Object.keys(DATA.courseAreas).map(t => ({ value: t, label: t }))
+    ];
+    const hasActiveQuiz = Array.isArray(state.quizzerQuestions) && state.quizzerQuestions.length > 0;
+    const totalQ = state.quizzerQuestions.length;
+
+    const renderSetupBar = () => `
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;padding:14px;border-radius:12px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:16px;">
+        <div style="flex:1;min-width:210px;">
+          <label for="quizzer-topic-select" style="display:block;font-size:12px;font-weight:800;color:var(--text-secondary);margin-bottom:4px;">TOPIC / FOCUS</label>
+          <select id="quizzer-topic-select" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:13.5px;font-weight:600;background:#fff;">
+            ${topicOptions.map(opt => `<option value="${escapeHtml(opt.value)}" ${state.quizzerTopic === opt.value ? "selected" : ""}>${escapeHtml(opt.label)}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label for="quizzer-length-select" style="display:block;font-size:12px;font-weight:800;color:var(--text-secondary);margin-bottom:4px;">QUESTIONS</label>
+          <select id="quizzer-length-select" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:13.5px;font-weight:600;background:#fff;">
+            ${[5, 10, 15].map(n => `<option value="${n}" ${Number(state.quizzerLength) === n ? "selected" : ""}>${n} Questions</option>`).join("")}
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-start-quizzer" style="padding:9px 18px;">
+          ${hasActiveQuiz ? "↻ Start Fresh Quiz" : "🎯 Start Multiple Choice Quiz"}
+        </button>
+      </div>
+    `;
+
+    if (!hasActiveQuiz) {
+      const totalPool = (BDATA.mcqs || []).length + getAllFlashcards().length;
+      return `
+        <section class="section-panel">
+          <p class="kicker">QUICK-FIRE MULTIPLE CHOICE QUIZZER · ${escapeHtml(BDATA.level.toUpperCase())}</p>
+          <h2 style="margin:0 0 6px 0;">🎯 Multiple Choice Quizzer</h2>
+          <p style="margin:0 0 14px 0;color:var(--text-secondary);font-size:14px;">
+            Test your ${escapeHtml(BDATA.level)} Business Management knowledge at speed! Includes <strong>${totalPool}+</strong> auto-shuffled SQA scenario, exam trap, command word, and key-term questions with instant feedback and streak tracking.
+          </p>
+          ${renderSetupBar()}
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="ALL" data-quick-quiz-len="10">
+              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">🔥 10-Question Mixed Blitz</strong>
+              <span style="font-size:12.5px;color:var(--text-secondary);">All 5 course areas + exam traps</span>
+            </button>
+            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="Exam Traps & Command Words" data-quick-quiz-len="6">
+              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">🚫 Banned Words &amp; Command Rules</strong>
+              <span style="font-size:12.5px;color:var(--text-secondary);">Nail SQA exam technique fast</span>
+            </button>
+            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="Management of Finance" data-quick-quiz-len="10">
+              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">💷 Finance &amp; Formulae Blitz</strong>
+              <span style="font-size:12.5px;color:var(--text-secondary);">Sources, statements &amp; key terms</span>
+            </button>
+            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="Management of Marketing" data-quick-quiz-len="10">
+              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">📣 Marketing Mix Blitz</strong>
+              <span style="font-size:12.5px;color:var(--text-secondary);">Research, pricing, promotion &amp; more</span>
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    if (state.quizzerDone) {
+      const pct = totalQ ? Math.round((state.quizzerScore / totalQ) * 100) : 0;
+      const band = pct >= 70 ? "Grade A" : pct >= 60 ? "Grade B" : pct >= 50 ? "Grade C" : pct >= 40 ? "Grade D" : "Keep Practising!";
+      const missed = (state.quizzerHistory || []).filter(h => !h.isCorrect);
+      return `
+        <section class="section-panel">
+          <p class="kicker">QUIZ COMPLETE · ${escapeHtml(BDATA.level.toUpperCase())}</p>
+          <h2 style="margin:0 0 12px 0;">🎯 Multiple Choice Quizzer Results</h2>
+          ${renderSetupBar()}
+
+          <div class="feedback-box ${pct >= 70 ? "full-marks" : pct >= 50 ? "partial-marks" : "zero-marks"}" style="margin-top:0;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <h3 style="margin:0 0 4px 0;font-size:20px;">You scored ${state.quizzerScore} / ${totalQ} (${pct}%) — ${band}</h3>
+                <p style="margin:0;font-size:13.5px;">Best Streak: <strong>🔥 ${state.quizzerBestStreak} in a row</strong> · ${missed.length === 0 ? "Flawless round — zero mistakes!" : `${missed.length} ${missed.length === 1 ? "question" : "questions"} to review below.`}</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${missed.length > 0 ? `<button type="button" class="btn btn-outline btn-sm" id="btn-quizzer-retry-missed" style="background:#fff;">🔁 Retry ${missed.length} Missed</button>` : ""}
+                <button type="button" class="btn btn-primary btn-sm" id="btn-quizzer-play-again">🎯 Play Fresh Quiz</button>
+              </div>
+            </div>
+          </div>
+
+          ${missed.length > 0 ? `
+            <h3 style="font-size:15.5px;margin:0 0 10px 0;">Questions to Review</h3>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${missed.map(h => `
+                <div class="question-card" style="padding:14px;">
+                  <div style="font-size:12px;font-weight:800;color:var(--primary);margin-bottom:4px;">${escapeHtml(h.item.topic)}</div>
+                  <div style="font-weight:700;font-size:14.5px;margin-bottom:6px;white-space:pre-line;">${escapeHtml(h.item.q)}</div>
+                  <div style="font-size:13px;color:#b91c1c;margin-bottom:3px;">✕ Your answer: ${escapeHtml(h.item.options[h.chosen] || "")}</div>
+                  <div style="font-size:13px;color:#15803d;font-weight:700;margin-bottom:5px;">✓ Correct answer: ${escapeHtml(h.item.options[h.item.correct] || "")}</div>
+                  <div style="font-size:13px;color:var(--text-secondary);background:var(--surface-alt);padding:8px 10px;border-radius:8px;">💡 ${escapeHtml(h.item.explanation)}</div>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </section>
+      `;
+    }
+
+    const q = state.quizzerQuestions[state.quizzerIndex];
+    const isAnswered = state.quizzerSelected !== null;
+    const isRight = isAnswered && state.quizzerSelected === q.correct;
+    const progressPct = Math.round(((state.quizzerIndex + (isAnswered ? 1 : 0)) / totalQ) * 100);
+
+    return `
+      <section class="section-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <p class="kicker">MULTIPLE CHOICE QUIZZER · ${escapeHtml(BDATA.level.toUpperCase())}</p>
+            <h2 style="margin:0;">🎯 Question ${state.quizzerIndex + 1} of ${totalQ}</h2>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span class="badge badge-success">✓ Score: ${state.quizzerScore}/${state.quizzerIndex + (isAnswered ? 1 : 0)}</span>
+            <span class="badge badge-warning">🔥 Streak: ${state.quizzerStreak}</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-quizzer-change-topic">⚙ Change Topic</button>
+          </div>
+        </div>
+
+        <div class="quizzer-progress-track">
+          <div class="quizzer-progress-fill" style="width:${progressPct}%;"></div>
+        </div>
+
+        <div class="question-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <span class="badge badge-primary">${escapeHtml(q.topic)}</span>
+            <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(`${q.q}. Option A: ${q.options[0]}. Option B: ${q.options[1]}. Option C: ${q.options[2]}. Option D: ${q.options[3]}.`)}">🔊 Read Aloud</button>
+          </div>
+          <h3 style="margin:0 0 14px 0;font-size:17.5px;line-height:1.45;white-space:pre-line;">${escapeHtml(q.q)}</h3>
+
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            ${q.options.map((opt, idx) => {
+              let cls = "";
+              if (isAnswered) {
+                if (idx === q.correct) cls = "opt-correct";
+                else if (idx === state.quizzerSelected) cls = "opt-wrong";
+                else cls = "opt-dim";
+              }
+              return `
+                <button type="button" class="quizzer-opt-btn ${cls}" data-quizzer-opt="${idx}" ${isAnswered ? "disabled" : ""}>
+                  <span class="quizzer-letter">${String.fromCharCode(65 + idx)}</span>
+                  <span style="flex:1;">${escapeHtml(opt)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+
+          ${isAnswered ? `
+            <div class="feedback-box ${isRight ? "full-marks" : "zero-marks"}" style="margin-top:14px;">
+              <strong style="display:block;font-size:15px;margin-bottom:4px;">
+                ${isRight ? "✅ Correct! Great SQA knowledge!" : `❌ Not quite — the correct answer is ${String.fromCharCode(65 + q.correct)}.`}
+              </strong>
+              <p style="margin:0 0 12px 0;font-size:13.5px;">💡 ${escapeHtml(q.explanation)}</p>
+              <button type="button" class="btn btn-primary" id="btn-quizzer-next">
+                ${state.quizzerIndex + 1 < totalQ ? "Next Question →" : "See Final Results →"}
+              </button>
+            </div>
+          ` : ""}
+        </div>
+      </section>
+    `;
+  }
+
   function renderAssignmentTab() {
     const mk = (code, tip) => `<span style="display:inline-block;padding:1px 7px;margin:0 2px;border-radius:999px;background:#dcfce7;border:1px solid #86efac;color:#15803d;font-size:11.5px;font-weight:800;vertical-align:middle;" title="${escapeHtml(tip)}">✓ +${escapeHtml(code)}</span>`;
     const mkZero = (reason) => `<span style="display:inline-block;padding:1px 7px;margin:0 2px;border-radius:999px;background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;font-size:11.5px;font-weight:800;vertical-align:middle;">✗ 0 marks — ${escapeHtml(reason)}</span>`;
@@ -5398,6 +5971,12 @@
           <button type="button" class="nav-tab ${state.activeTab === "homework" ? "active" : ""}" data-tab="homework">
             📅 Homework
           </button>
+          <button type="button" class="nav-tab ${state.activeTab === "booster" ? "active" : ""}" data-tab="booster">
+            🚀 Grade Booster
+          </button>
+          <button type="button" class="nav-tab ${state.activeTab === "quizzer" ? "active" : ""}" data-tab="quizzer">
+            🎯 Quizzer
+          </button>
           <button type="button" class="nav-tab ${state.activeTab === "progress" ? "active" : ""}" data-tab="progress">
             📊 My Progress
           </button>
@@ -5425,6 +6004,8 @@
             ${!isTeacher ? renderPupilTeacherMessagesCard() : ""}
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px;">
+              <button type="button" class="btn btn-primary btn-sm" data-tab="booster" style="background:#059669;border-color:#059669;">🚀 Grade Booster</button>
+              <button type="button" class="btn btn-primary btn-sm" data-tab="quizzer" style="background:#0284c7;border-color:#0284c7;">🎯 MCQ Quizzer</button>
               <button type="button" class="btn btn-primary btn-sm" data-tab="drills">⚡ Command Drills</button>
               <button type="button" class="btn btn-soft btn-sm" data-tab="flashcards">🃏 Key Term Flashcards</button>
               <button type="button" class="btn btn-soft btn-sm" data-tab="homework">📅 Monthly Homework</button>
@@ -5483,6 +6064,8 @@
         ${state.activeTab === "progress" ? renderProgressTab(analytics) : ""}
         ${state.activeTab === "exam" ? renderMiniExamTab() : ""}
         ${state.activeTab === "flashcards" ? renderFlashcardsTab() : ""}
+        ${state.activeTab === "booster" ? renderGradeBoosterTab() : ""}
+        ${state.activeTab === "quizzer" ? renderQuizzerTab() : ""}
         ${state.activeTab === "assignment" ? renderAssignmentTab() : ""}
         ${state.activeTab === "mock" ? renderFullMockTab() : ""}
 
@@ -6163,6 +6746,149 @@
     document.getElementById("btn-launch-weakest-quiz")?.addEventListener("click", startWeakestQuiz);
     document.getElementById("btn-new-weakest-quiz")?.addEventListener("click", startWeakestQuiz);
     document.querySelectorAll("[data-new-weakest-quiz]").forEach(btn => btn.addEventListener("click", startWeakestQuiz));
+
+    // GRADE BOOSTER & MULTIPLE CHOICE QUIZZER EVENTS
+    document.querySelectorAll("[data-booster-subtab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.boosterSubTab = btn.getAttribute("data-booster-subtab") || "banned";
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-flip-trap]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-flip-trap");
+        if (!id) return;
+        state.boosterFlippedCards = state.boosterFlippedCards || {};
+        state.boosterFlippedCards[id] = !state.boosterFlippedCards[id];
+        render();
+      });
+    });
+
+    document.getElementById("btn-booster-flip-all")?.addEventListener("click", () => {
+      const BDATA = window.BOOSTER_QUIZ_DATA || {};
+      const subTab = state.boosterSubTab || "banned";
+      const list = subTab === "banned"
+        ? (BDATA.bannedWords || [])
+        : ((BDATA.topicTraps && BDATA.topicTraps[subTab]) || []);
+      state.boosterFlippedCards = state.boosterFlippedCards || {};
+      const allFlipped = list.length > 0 && list.every(c => state.boosterFlippedCards[c.id]);
+      list.forEach(c => { state.boosterFlippedCards[c.id] = !allFlipped; });
+      render();
+    });
+
+    document.querySelectorAll("[data-toggle-rule]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-toggle-rule");
+        if (!id) return;
+        state.boosterOpenRules = state.boosterOpenRules || {};
+        state.boosterOpenRules[id] = !state.boosterOpenRules[id];
+        render();
+      });
+    });
+
+    document.getElementById("btn-booster-toggle-rules")?.addEventListener("click", () => {
+      const rules = (window.BOOSTER_QUIZ_DATA && window.BOOSTER_QUIZ_DATA.commandRules) || [];
+      state.boosterOpenRules = state.boosterOpenRules || {};
+      const allOpen = rules.length > 0 && rules.every(r => state.boosterOpenRules[r.id]);
+      rules.forEach(r => { state.boosterOpenRules[r.id] = !allOpen; });
+      render();
+    });
+
+    document.querySelectorAll("[data-fix-id]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-fix-id");
+        const opt = parseInt(btn.getAttribute("data-fix-opt"), 10);
+        if (!id || Number.isNaN(opt)) return;
+        state.boosterFixAnswers = state.boosterFixAnswers || {};
+        if (state.boosterFixAnswers[id] !== undefined) return;
+        state.boosterFixAnswers[id] = opt;
+        render();
+      });
+    });
+
+    document.getElementById("btn-reset-fix-trap")?.addEventListener("click", () => {
+      state.boosterFixAnswers = {};
+      render();
+    });
+
+    document.querySelectorAll("[data-launch-topic-quiz]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.quizzerTopic = btn.getAttribute("data-launch-topic-quiz") || "ALL";
+        state.quizzerLength = 10;
+        startQuizzer();
+      });
+    });
+
+    document.getElementById("quizzer-topic-select")?.addEventListener("change", e => {
+      state.quizzerTopic = e.target.value || "ALL";
+    });
+
+    document.getElementById("quizzer-length-select")?.addEventListener("change", e => {
+      state.quizzerLength = parseInt(e.target.value, 10) || 10;
+    });
+
+    document.getElementById("btn-start-quizzer")?.addEventListener("click", () => {
+      const tSel = document.getElementById("quizzer-topic-select");
+      const lSel = document.getElementById("quizzer-length-select");
+      if (tSel) state.quizzerTopic = tSel.value || "ALL";
+      if (lSel) state.quizzerLength = parseInt(lSel.value, 10) || 10;
+      startQuizzer();
+    });
+
+    document.querySelectorAll("[data-quick-quiz-topic]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.quizzerTopic = btn.getAttribute("data-quick-quiz-topic") || "ALL";
+        state.quizzerLength = parseInt(btn.getAttribute("data-quick-quiz-len"), 10) || 10;
+        startQuizzer();
+      });
+    });
+
+    document.querySelectorAll("[data-quizzer-opt]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.quizzerSelected !== null || state.quizzerDone) return;
+        const optIdx = parseInt(btn.getAttribute("data-quizzer-opt"), 10);
+        const curQ = state.quizzerQuestions[state.quizzerIndex];
+        if (!curQ || Number.isNaN(optIdx)) return;
+        state.quizzerSelected = optIdx;
+        const isCorrect = optIdx === curQ.correct;
+        if (isCorrect) {
+          state.quizzerScore += 1;
+          state.quizzerStreak += 1;
+          if (state.quizzerStreak > state.quizzerBestStreak) state.quizzerBestStreak = state.quizzerStreak;
+        } else {
+          state.quizzerStreak = 0;
+        }
+        state.quizzerHistory.push({ item: curQ, chosen: optIdx, isCorrect });
+        render();
+      });
+    });
+
+    document.getElementById("btn-quizzer-next")?.addEventListener("click", () => {
+      if (state.quizzerIndex + 1 < state.quizzerQuestions.length) {
+        state.quizzerIndex += 1;
+        state.quizzerSelected = null;
+      } else {
+        state.quizzerDone = true;
+      }
+      render();
+    });
+
+    document.getElementById("btn-quizzer-change-topic")?.addEventListener("click", () => {
+      state.quizzerQuestions = [];
+      state.quizzerSelected = null;
+      state.quizzerDone = false;
+      render();
+    });
+
+    document.getElementById("btn-quizzer-play-again")?.addEventListener("click", () => {
+      startQuizzer();
+    });
+
+    document.getElementById("btn-quizzer-retry-missed")?.addEventListener("click", () => {
+      const missedItems = (state.quizzerHistory || []).filter(h => !h.isCorrect).map(h => h.item);
+      if (missedItems.length) startQuizzer(missedItems);
+    });
 
     document.querySelectorAll("[data-exam-input]").forEach(box => {
       box.addEventListener("input", e => {
