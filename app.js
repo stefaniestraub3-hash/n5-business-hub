@@ -296,7 +296,8 @@
       hubCreamMode: false,
       readSpeed: 0.96,
       pendingCloudQueue: [],
-      hwDraftsByPupil: {}
+      hwDraftsByPupil: {},
+      readTeacherMessageIds: []
     };
   }
 
@@ -323,7 +324,8 @@
         hubCreamMode: Boolean(state.hubCreamMode),
         readSpeed: Number(state.readSpeed) || 0.96,
         pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : [],
-        hwDraftsByPupil: state.hwDraftsByPupil || {}
+        hwDraftsByPupil: state.hwDraftsByPupil || {},
+        readTeacherMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : []
       }));
     } catch {}
   }
@@ -498,7 +500,13 @@
     mockSecondsLeft: 5400,
     mockTimerId: null,
     // Optional Firebase/Cloud Sync URL
-    cloudSyncUrl: saved.cloudSyncUrl || ""
+    cloudSyncUrl: saved.cloudSyncUrl || "",
+    // Teacher-to-pupil comments & read receipts
+    readTeacherMessageIds: Array.isArray(saved.readTeacherMessageIds) ? saved.readTeacherMessageIds : [],
+    teacherMsgDraft: "",
+    teacherMsgCategory: "homework",
+    teacherMsgSentToast: "",
+    cloudPupilReadMsgs: {}
   };
 
   function matchTeacherAccount(rawName, rawPin) {
@@ -1169,6 +1177,208 @@
     state.hwAnswers = { ...getPupilHwDrafts() };
   }
 
+  const TEACHER_MSG_CATEGORIES = {
+    homework: { label: "Missing Homework", icon: "📅", bg: "#fff7ed", border: "#fdba74", text: "#9a3412", badge: "badge-warning" },
+    work: { label: "Work Feedback", icon: "📝", bg: "#eef2ff", border: "#a5b4fc", text: "#3730a3", badge: "badge-primary" },
+    praise: { label: "Well Done", icon: "⭐", bg: "#f0fdf4", border: "#86efac", text: "#166534", badge: "badge-success" },
+    reminder: { label: "Reminder", icon: "📌", bg: "#f8fafc", border: "#cbd5e1", text: "#334155", badge: "badge" }
+  };
+
+  function normalizeTeacherMessages(raw) {
+    if (!raw) return [];
+    const arr = Array.isArray(raw) ? raw : (typeof raw === "object" ? Object.values(raw) : []);
+    const seen = new Set();
+    return arr
+      .filter(m => m && typeof m === "object" && String(m.text || "").trim())
+      .filter(m => {
+        const id = String(m.id || "");
+        if (!id) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  }
+
+  function findTrackingKeyForPupil(pupil) {
+    const rawName = String(pupil?.name || "").trim();
+    if (!rawName) return "";
+    const directKey = rawName.toLowerCase();
+    const store = state.trackingRecords || {};
+    if (store[directKey]) return directKey;
+    const normTarget = normalizeNameForCheck(rawName);
+    const matchedKey = Object.keys(store).find(k => {
+      const rec = store[k];
+      return normalizeNameForCheck(rec?.name || k) === normTarget;
+    });
+    return matchedKey || directKey;
+  }
+
+  function getTeacherMessagesForPupil(pupil) {
+    if (!pupil || !pupil.name) return [];
+    const key = findTrackingKeyForPupil(pupil);
+    const rec = key ? (state.trackingRecords || {})[key] : null;
+    return normalizeTeacherMessages(rec?.teacherMessages);
+  }
+
+  function isTeacherMsgReadByPupil(pupil, msgId) {
+    if (!msgId) return false;
+    if (state.user && state.user.role === "user" && doesRecordBelongToPupil({ userId: pupil?.userId, userName: pupil?.name, classCode: pupil?.classCode }, state.user)) {
+      return (state.readTeacherMessageIds || []).includes(msgId);
+    }
+    const pKey = normalizeNameForCheck(pupil?.name || pupil?.userId);
+    const cloudRead = pKey && state.cloudPupilReadMsgs ? state.cloudPupilReadMsgs[pKey] : null;
+    return Array.isArray(cloudRead) ? cloudRead.includes(msgId) : false;
+  }
+
+  function getUnreadTeacherMessagesForPupil(pupil) {
+    return getTeacherMessagesForPupil(pupil).filter(m => !isTeacherMsgReadByPupil(pupil, m.id));
+  }
+
+  function getMissingHomeworkSummaryForPupil(pupil) {
+    if (!pupil) return "";
+    const pHw = (state.homeworkSubmissions || []).filter(s => doesRecordBelongToPupil(s, pupil));
+    const missingParts = [];
+    (DATA.homeworkMonths || []).forEach(m => {
+      const monthQs = (DATA.homework || []).filter(h => h.month === m);
+      if (!monthQs.length) return;
+      const monthQIds = new Set(monthQs.map(h => h.id));
+      const done = new Set(pHw.filter(s => s.month === m || monthQIds.has(s.questionId)).map(s => s.questionId)).size;
+      if (done < monthQs.length) {
+        const left = monthQs.length - done;
+        missingParts.push(`${m} (${done === 0 ? "not started" : `${left} ${left === 1 ? "question" : "questions"} left`})`);
+      }
+    });
+    const firstName = String(pupil.name || "there").trim().split(/\s+/)[0];
+    if (!missingParts.length) {
+      return `Well done ${firstName} — all of your monthly homework is up to date!`;
+    }
+    return `Hi ${firstName}, please catch up on your missing homework on the Homework tab: ${missingParts.slice(0, 3).join(", ")}${missingParts.length > 3 ? ` (+${missingParts.length - 3} more)` : ""}.`;
+  }
+
+  async function sendTeacherMessageToPupil(pupil, rawText, category = "homework") {
+    const text = String(rawText || "").trim();
+    if (!pupil || !pupil.name || !text) return false;
+    const key = findTrackingKeyForPupil(pupil);
+    if (!key) return false;
+    state.trackingRecords = state.trackingRecords || {};
+    const prev = state.trackingRecords[key] || {
+      name: pupil.name,
+      className: pupil.className || pupil.classCode || ""
+    };
+    const existingMsgs = normalizeTeacherMessages(prev.teacherMessages);
+    const msg = {
+      id: makeUniqueId("tmsg"),
+      category: TEACHER_MSG_CATEGORIES[category] ? category : "work",
+      text: text.slice(0, 800),
+      from: getCurrentTeacherDisplayName(),
+      createdAt: new Date().toISOString()
+    };
+    state.trackingRecords[key] = {
+      ...prev,
+      name: prev.name || pupil.name,
+      className: prev.className || pupil.className || pupil.classCode || "",
+      teacherMessages: [msg, ...existingMsgs].slice(0, 40),
+      teacherMessagesUpdatedAt: Date.now()
+    };
+    saveLocalState();
+    const ok = await cloudPut("trackingRecords/" + safeFirebaseKey(key), state.trackingRecords[key]);
+    return ok !== false;
+  }
+
+  async function deleteTeacherMessageForPupil(pupil, msgId) {
+    if (!pupil || !pupil.name || !msgId) return;
+    const key = findTrackingKeyForPupil(pupil);
+    if (!key || !state.trackingRecords?.[key]) return;
+    const prev = state.trackingRecords[key];
+    const nextMsgs = normalizeTeacherMessages(prev.teacherMessages).filter(m => m.id !== msgId);
+    state.trackingRecords[key] = {
+      ...prev,
+      name: prev.name || pupil.name,
+      teacherMessages: nextMsgs,
+      teacherMessagesUpdatedAt: Date.now()
+    };
+    saveLocalState();
+    await cloudPut("trackingRecords/" + safeFirebaseKey(key), state.trackingRecords[key]);
+  }
+
+  function markTeacherMessagesRead(msgIds) {
+    const ids = (Array.isArray(msgIds) ? msgIds : [msgIds]).filter(Boolean);
+    if (!ids.length) return;
+    const next = Array.from(new Set([...(state.readTeacherMessageIds || []), ...ids])).slice(-200);
+    state.readTeacherMessageIds = next;
+    state.progressUpdatedAt = Date.now();
+    saveLocalState();
+    syncPupilProgressToCloud(true);
+  }
+
+  function renderPupilTeacherMessagesCard(opts = {}) {
+    if (!state.user || state.user.role !== "user") return "";
+    const allMsgs = getTeacherMessagesForPupil(state.user);
+    if (!allMsgs.length) return "";
+    const filtered = opts.homeworkOnly ? allMsgs.filter(m => m.category === "homework") : allMsgs;
+    const unread = filtered.filter(m => !isTeacherMsgReadByPupil(state.user, m.id));
+    const read = filtered.filter(m => isTeacherMsgReadByPupil(state.user, m.id));
+    if (opts.homeworkOnly && !unread.length) return "";
+    const fmtMsgDate = iso => {
+      try {
+        return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+      } catch {
+        return "";
+      }
+    };
+    const renderMsgItem = (m, isUnread) => {
+      const cat = TEACHER_MSG_CATEGORIES[m.category] || TEACHER_MSG_CATEGORIES.work;
+      return `
+        <div style="padding:11px 13px;border-radius:10px;background:${isUnread ? "#fff" : "#f8fafc"};border:1.5px solid ${isUnread ? cat.border : "#e2e8f0"};display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge ${cat.badge}" style="font-size:11.5px;">${cat.icon} ${escapeHtml(cat.label)}</span>
+              <strong style="font-size:13px;color:#0f172a;">From ${escapeHtml(m.from || "Your Teacher")}</strong>
+              ${isUnread ? `<span style="font-size:11px;font-weight:800;color:#b45309;background:#fef3c7;padding:1px 7px;border-radius:999px;">NEW</span>` : ""}
+            </div>
+            <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(fmtMsgDate(m.createdAt))}</span>
+          </div>
+          <p style="margin:0;font-size:14px;line-height:1.55;color:#1e293b;white-space:pre-line;">${escapeHtml(m.text)}</p>
+          ${isUnread ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+              ${m.category === "homework" && !opts.homeworkOnly ? `<button type="button" class="btn btn-primary btn-sm" data-tab="homework">📅 Open Homework →</button>` : ""}
+              <button type="button" class="btn btn-outline btn-sm" data-mark-msg-read="${escapeHtml(m.id)}" style="background:#fff;">✓ Got it · Mark as Read</button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    };
+
+    return `
+      <div id="${opts.homeworkOnly ? "pupil-hw-teacher-messages" : "pupil-teacher-messages-panel"}" style="margin:${opts.homeworkOnly ? "0 0 14px 0" : "14px 0 0 0"};padding:14px 16px;border-radius:12px;background:${unread.length ? "#fffbeb" : "#f8fafc"};border:2px solid ${unread.length ? "#f59e0b" : "#cbd5e1"};">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:${unread.length ? "10px" : "0"};">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:15px;color:${unread.length ? "#92400e" : "#1e293b"};">
+              💬 ${unread.length ? `${unread.length} New ${unread.length === 1 ? "Comment" : "Comments"} from Your Teacher` : `Teacher Comments (${read.length})`}
+            </strong>
+          </div>
+          ${unread.length > 1 ? `<button type="button" class="btn btn-outline btn-sm" id="btn-mark-all-msgs-read" style="background:#fff;">✓ Mark All Read</button>` : ""}
+        </div>
+        ${unread.length ? `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${unread.map(m => renderMsgItem(m, true)).join("")}
+          </div>
+        ` : ""}
+        ${!opts.homeworkOnly && read.length ? `
+          <details ${!unread.length ? "" : ""} style="margin-top:${unread.length ? "10px" : "8px"};">
+            <summary style="font-size:13px;font-weight:700;color:var(--text-secondary);cursor:pointer;">
+              📜 View Previous Teacher Comments (${read.length})
+            </summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+              ${read.map(m => renderMsgItem(m, false)).join("")}
+            </div>
+          </details>
+        ` : ""}
+      </div>
+    `;
+  }
+
   async function syncPupilProgressToCloud(force = false) {
     if (!state.user || state.user.role !== "user" || isExcludedPupil(state.user)) return;
     if (!force && !hasSyncedCloudProgress) return;
@@ -1182,6 +1392,7 @@
       reviseTerms: state.reviseTerms || [],
       assignmentChecklist: state.assignmentChecklist || {},
       hwDrafts: getPupilHwDrafts(),
+      readMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : [],
       streakData: state.streakData || { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
       updatedAt
     });
@@ -1319,9 +1530,38 @@
                 if (!rec || typeof rec !== "object") return;
                 const normKey = String(rec.name || k).trim().toLowerCase();
                 if (!normKey || isBlockedCelebrityOrFakeName(normKey) || isBlockedCelebrityOrFakeName(rec.name)) return;
-                mergedTrack[normKey] = { ...(mergedTrack[normKey] || {}), ...rec };
+                const localRec = mergedTrack[normKey] || {};
+                const cloudMsgTs = Number(rec.teacherMessagesUpdatedAt || 0);
+                const localMsgTs = Number(localRec.teacherMessagesUpdatedAt || 0);
+                const cloudMsgs = normalizeTeacherMessages(rec.teacherMessages);
+                const localMsgs = normalizeTeacherMessages(localRec.teacherMessages);
+                let finalMsgs = cloudMsgs;
+                let finalMsgTs = Math.max(cloudMsgTs, localMsgTs);
+                if (localMsgTs > cloudMsgTs) {
+                  finalMsgs = localMsgs;
+                } else if (cloudMsgTs === 0 && localMsgTs === 0 && localMsgs.length && !cloudMsgs.length) {
+                  finalMsgs = localMsgs;
+                }
+                mergedTrack[normKey] = {
+                  ...localRec,
+                  ...rec,
+                  teacherMessages: finalMsgs,
+                  teacherMessagesUpdatedAt: finalMsgTs
+                };
               });
               state.trackingRecords = mergedTrack;
+            }
+            if (db.pupilProgress && typeof db.pupilProgress === "object") {
+              const readMap = {};
+              Object.values(db.pupilProgress).forEach(p => {
+                if (!p || typeof p !== "object") return;
+                const pKey = normalizeNameForCheck(p.userName || p.userId);
+                const ids = Array.isArray(p.readMessageIds) ? p.readMessageIds.filter(Boolean) : [];
+                if (pKey && ids.length) {
+                  readMap[pKey] = Array.from(new Set([...(readMap[pKey] || []), ...ids]));
+                }
+              });
+              state.cloudPupilReadMsgs = readMap;
             }
             // Sync per-pupil flashcards, assignment checklist & daily streak between phone app & website
             if (state.user && state.user.role === "user" && !isExcludedPupil(state.user)) {
@@ -1334,6 +1574,10 @@
               const cloudTs = Number(cloudProg?.updatedAt || 0);
               const localTs = Number(state.progressUpdatedAt || 0);
               if (cloudProg) {
+                const cloudReadIds = Array.isArray(cloudProg.readMessageIds) ? cloudProg.readMessageIds.filter(Boolean) : [];
+                const mergedReadIds = Array.from(new Set([...(state.readTeacherMessageIds || []), ...cloudReadIds])).slice(-200);
+                const hadNewReadIds = mergedReadIds.length > cloudReadIds.length;
+                state.readTeacherMessageIds = mergedReadIds;
                 if (!hasSyncedCloudProgress) {
                   // First sync on this device: merge safely so a fresh phone/desktop never wipes the other device's progress
                   const mergedMastered = Array.from(new Set([
@@ -1368,6 +1612,7 @@
                     mergedStreak = { lastDate: lStreak.lastDate, days: Math.max(Number(lStreak.days) || 1, Number(cStreak.days) || 1) };
                   }
                   const hadLocalAdditions =
+                    hadNewReadIds ||
                     mergedMastered.length > (cloudProg.masteredTerms?.length || 0) ||
                     mergedRevise.length > (cloudProg.reviseTerms?.length || 0) ||
                     Object.keys(mergedChecklist).filter(k => mergedChecklist[k]).length > Object.keys(cloudProg.assignmentChecklist || {}).filter(k => cloudProg.assignmentChecklist[k]).length ||
@@ -1410,8 +1655,9 @@
                   if (cloudProg.streakData && cloudProg.streakData.lastDate) {
                     state.streakData = cloudProg.streakData;
                   }
-                  state.progressUpdatedAt = cloudTs;
-                } else if (localTs > cloudTs) {
+                  state.progressUpdatedAt = hadNewReadIds ? Math.max(Date.now(), cloudTs + 1) : cloudTs;
+                  if (hadNewReadIds) syncPupilProgressToCloud(true);
+                } else if (localTs > cloudTs || hadNewReadIds) {
                   syncPupilProgressToCloud(true);
                 }
               } else {
@@ -2756,6 +3002,8 @@
           </button>
         </div>
 
+        ${!isTeacherUser(state.user) ? renderPupilTeacherMessagesCard({ homeworkOnly: true }) : ""}
+
         ${renderMonthlyHomeworkSummaryTable(subs)}
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
@@ -3272,6 +3520,66 @@
               </div>
             </div>
 
+            <!-- TEACHER-TO-PUPIL DIRECT COMMENTS & MISSING HOMEWORK NOTES -->
+            ${(() => {
+              const sentMsgs = getTeacherMessagesForPupil(inspectedPupil);
+              const firstName = String(inspectedPupil.name || "Pupil").trim().split(/\s+/)[0];
+              const fmtShort = iso => {
+                try { return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
+                catch { return ""; }
+              };
+              return `
+                <div id="teacher-message-box-panel" class="no-print" style="margin:12px 0;padding:14px 16px;border-radius:12px;background:#faf5ff;border:1.5px solid #c4b5fd;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                    <strong style="font-size:14.5px;color:#3b0764;">💬 Send a Comment or Missing Homework Note to ${escapeHtml(inspectedPupil.name)}</strong>
+                    <span style="font-size:12px;color:#6d28d9;font-weight:700;">Shows automatically on ${escapeHtml(firstName)}'s dashboard &amp; Homework tab</span>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+                    <select id="teacher-msg-category" style="width:auto;min-width:190px;padding:6px 10px;font-size:13px;">
+                      <option value="homework" ${state.teacherMsgCategory === "homework" ? "selected" : ""}>📅 Missing Homework</option>
+                      <option value="work" ${state.teacherMsgCategory === "work" ? "selected" : ""}>📝 Work / Practice Feedback</option>
+                      <option value="praise" ${state.teacherMsgCategory === "praise" ? "selected" : ""}>⭐ Well Done / Praise</option>
+                      <option value="reminder" ${state.teacherMsgCategory === "reminder" ? "selected" : ""}>📌 Reminder / Next Step</option>
+                    </select>
+                    <button type="button" class="btn btn-outline btn-sm" data-quick-msg="homework" style="background:#fff;font-size:12px;">📅 Auto-fill Missing HW</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-quick-msg="work" style="background:#fff;font-size:12px;">📝 Focus Area Tip</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-quick-msg="praise" style="background:#fff;font-size:12px;">⭐ Praise Effort</button>
+                  </div>
+                  <textarea id="teacher-msg-input" rows="2" placeholder="Write a personal comment for ${escapeHtml(firstName)} regarding classwork, practice, or missing homework…" style="width:100%;padding:9px 11px;border-radius:8px;border:1.5px solid #c4b5fd;font-size:13.5px;background:#fff;margin-bottom:8px;">${escapeHtml(state.teacherMsgDraft || "")}</textarea>
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-send-pupil-msg" data-send-pupil-id="${escapeHtml(inspectedPupil.userId)}">
+                      📤 Send Comment to ${escapeHtml(firstName)}
+                    </button>
+                    ${state.teacherMsgSentToast ? `<span style="font-size:12.5px;font-weight:700;color:#15803d;">${escapeHtml(state.teacherMsgSentToast)}</span>` : ""}
+                  </div>
+                  ${sentMsgs.length ? `
+                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid #ddd6fe;">
+                      <strong style="font-size:12.5px;color:#4c1d95;display:block;margin-bottom:6px;">Sent Comments (${sentMsgs.length}):</strong>
+                      <div style="display:flex;flex-direction:column;gap:6px;">
+                        ${sentMsgs.map(m => {
+                          const cat = TEACHER_MSG_CATEGORIES[m.category] || TEACHER_MSG_CATEGORIES.work;
+                          const isRead = isTeacherMsgReadByPupil(inspectedPupil, m.id);
+                          return `
+                            <div style="padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #e2e8f0;font-size:12.5px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                              <div style="flex:1;">
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                                  <span class="badge ${cat.badge}" style="font-size:11px;">${cat.icon} ${escapeHtml(cat.label)}</span>
+                                  <span style="font-size:11px;font-weight:700;color:${isRead ? "#15803d" : "#b45309"};background:${isRead ? "#dcfce7" : "#fef3c7"};padding:1px 7px;border-radius:999px;">${isRead ? "✓ Read by pupil" : "● Unread"}</span>
+                                  <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(m.from || "Teacher")} · ${escapeHtml(fmtShort(m.createdAt))}</span>
+                                </div>
+                                <div style="color:#1e293b;white-space:pre-line;">${escapeHtml(m.text)}</div>
+                              </div>
+                              <button type="button" class="btn btn-outline btn-sm" data-delete-teacher-msg="${escapeHtml(m.id)}" data-delete-msg-pupil="${escapeHtml(inspectedPupil.userId)}" title="Remove this comment" style="padding:3px 7px;font-size:11.5px;color:#b91c1c;border-color:#fecaca;">🗑️</button>
+                            </div>
+                          `;
+                        }).join("")}
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            })()}
+
             <!-- ACCESSIBILITY & FILTER TOOLBAR -->
             <div class="inspector-toolbar no-print" role="toolbar" aria-label="Reading and filtering controls">
               <div class="inspector-toolbar-row">
@@ -3441,6 +3749,9 @@
               <button type="button" class="btn btn-primary btn-sm" id="btn-copy-missing-hw">
                 📋 Copy Missing Names
               </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-remind-missing-hw" style="border-color:#d97706;color:#b45309;font-weight:700;background:#fffbeb;">
+                💬 Remind Missing Pupils
+              </button>
             </div>
           </div>
 
@@ -3500,7 +3811,7 @@
                 <th>Case studies</th>
                 <th>Priority / command</th>
                 <th>Last activity</th>
-                <th>Inspect Pupil</th>
+                <th>Inspect &amp; Comment</th>
               </tr>
             </thead>
             <tbody>
@@ -3509,6 +3820,7 @@
               ` : enrichedPupils.map(p => {
                 const isSelected = inspectedPupil?.userId === p.userId;
                 const hintsCount = p.pAtt.filter(v => v.hintUsed).length;
+                const msgCount = getTeacherMessagesForPupil(p).length;
                 return `
                   <tr style="${isSelected ? "background:#ccfbf1;" : ""}">
                     <td>
@@ -3534,9 +3846,14 @@
                     </td>
                     <td style="font-size:12px;color:var(--text-muted);">${escapeHtml(p.lastAct)}</td>
                     <td>
-                      <button type="button" class="btn btn-soft btn-sm" data-inspect-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;">
-                        ${isSelected ? "✓ Viewing Record" : "📋 View Answers & Marks"}
-                      </button>
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-soft btn-sm" data-inspect-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;">
+                          ${isSelected ? "✓ Viewing" : "📋 Answers"}
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" data-open-msg-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;" title="Send a comment or missing homework note to ${escapeHtml(p.name)}">
+                          💬 ${msgCount ? `Notes (${msgCount})` : "Comment"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 `;
@@ -4815,6 +5132,11 @@
           </div>
           <div class="user-pill-row">
             <span id="cloud-status-pill" class="${cloudInfo.cls}" role="status" aria-live="polite">${escapeHtml(cloudInfo.text)}</span>
+            ${!isTeacher && getUnreadTeacherMessagesForPupil(state.user).length ? `
+              <button type="button" class="btn btn-sm no-print" id="btn-jump-teacher-msgs" style="background:#f59e0b;color:#fff;border:none;font-weight:800;">
+                💬 ${getUnreadTeacherMessagesForPupil(state.user).length} New Teacher ${getUnreadTeacherMessagesForPupil(state.user).length === 1 ? "Note" : "Notes"}
+              </button>
+            ` : ""}
             <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Cream Tint &amp; Read Aloud Speed">
               ♿ Reading
             </button>
@@ -4910,6 +5232,8 @@
                 <span class="badge badge-primary">🔥 XP: ${analytics.totalAttempts * 10 + (analytics.fullMarksCount || 0) * 15}</span>
               </div>
             </div>
+
+            ${!isTeacher ? renderPupilTeacherMessagesCard() : ""}
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px;">
               <button type="button" class="btn btn-primary btn-sm" data-tab="drills">⚡ Command Drills</button>
@@ -6720,6 +7044,173 @@
       } else {
         prompt(`Missing ${selectedMonth} Homework:`, reportText);
       }
+    });
+
+    // TEACHER-TO-PUPIL COMMENTS & MISSING HOMEWORK REMINDERS
+    document.getElementById("btn-jump-teacher-msgs")?.addEventListener("click", () => {
+      state.activeTab = "dashboard";
+      render();
+      setTimeout(() => {
+        document.getElementById("pupil-teacher-messages-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+    });
+
+    document.querySelectorAll("[data-mark-msg-read]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const msgId = btn.getAttribute("data-mark-msg-read");
+        if (msgId) markTeacherMessagesRead([msgId]);
+        render();
+      });
+    });
+
+    document.getElementById("btn-mark-all-msgs-read")?.addEventListener("click", () => {
+      const unreadIds = getUnreadTeacherMessagesForPupil(state.user).map(m => m.id);
+      if (unreadIds.length) markTeacherMessagesRead(unreadIds);
+      render();
+    });
+
+    document.querySelectorAll("[data-open-msg-pupil]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const uid = btn.getAttribute("data-open-msg-pupil");
+        if (!uid) return;
+        state.selectedPupilInspect = uid;
+        state.teacherMsgSentToast = "";
+        render();
+        setTimeout(() => {
+          const panel = document.getElementById("teacher-message-box-panel");
+          panel?.scrollIntoView({ behavior: "smooth", block: "center" });
+          document.getElementById("teacher-msg-input")?.focus();
+        }, 40);
+      });
+    });
+
+    document.getElementById("teacher-msg-category")?.addEventListener("change", e => {
+      state.teacherMsgCategory = e.target.value || "homework";
+    });
+
+    document.getElementById("teacher-msg-input")?.addEventListener("input", e => {
+      state.teacherMsgDraft = e.target.value;
+    });
+
+    document.querySelectorAll("[data-quick-msg]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const kind = btn.getAttribute("data-quick-msg") || "homework";
+        const targetPupil = (state.pupils || []).find(p => p.userId === state.selectedPupilInspect || p.name === state.selectedPupilInspect);
+        if (!targetPupil) return;
+        const firstName = String(targetPupil.name || "there").trim().split(/\s+/)[0];
+        let text = "";
+        if (kind === "homework") {
+          text = getMissingHomeworkSummaryForPupil(targetPupil);
+        } else if (kind === "work") {
+          const pAtt = (state.attempts || []).filter(a => doesRecordBelongToPupil(a, targetPupil));
+          const weakest = [...pAtt].sort((a, b) => (Number(a.percentage) || 0) - (Number(b.percentage) || 0))[0];
+          const area = weakest ? `${weakest.subtopic || weakest.topic} (${weakest.primaryCommand || "describe"} questions)` : "Command Word Drills";
+          text = `Hi ${firstName}, please complete 5 practice questions on ${area} before our next lesson and remember to develop your points with "this means that…" for full SQA marks.`;
+        } else {
+          text = `Well done ${firstName} — fantastic effort and strong progress on your recent Business Management revision! Keep it up.`;
+        }
+        state.teacherMsgCategory = kind;
+        state.teacherMsgDraft = text;
+        const sel = document.getElementById("teacher-msg-category");
+        const box = document.getElementById("teacher-msg-input");
+        if (sel) sel.value = kind;
+        if (box) {
+          box.value = text;
+          box.focus();
+        }
+      });
+    });
+
+    document.getElementById("btn-send-pupil-msg")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-send-pupil-msg");
+      const uid = btn?.getAttribute("data-send-pupil-id") || state.selectedPupilInspect;
+      const targetPupil = (state.pupils || []).find(p => p.userId === uid || p.name === uid);
+      const box = document.getElementById("teacher-msg-input");
+      const sel = document.getElementById("teacher-msg-category");
+      const text = String(box ? box.value : state.teacherMsgDraft || "").trim();
+      const cat = sel ? sel.value : (state.teacherMsgCategory || "homework");
+      if (!targetPupil || !text) {
+        alert("Please type a comment for the pupil before clicking Send.");
+        box?.focus();
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+      await sendTeacherMessageToPupil(targetPupil, text, cat);
+      state.teacherMsgDraft = "";
+      state.teacherMsgSentToast = `✓ Sent & synced to ${targetPupil.name}!`;
+      render();
+      setTimeout(() => {
+        if (state.teacherMsgSentToast) {
+          state.teacherMsgSentToast = "";
+          const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+          if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") render();
+        }
+      }, 4000);
+    });
+
+    document.querySelectorAll("[data-delete-teacher-msg]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const msgId = btn.getAttribute("data-delete-teacher-msg");
+        const uid = btn.getAttribute("data-delete-msg-pupil") || state.selectedPupilInspect;
+        const targetPupil = (state.pupils || []).find(p => p.userId === uid || p.name === uid);
+        if (!targetPupil || !msgId) return;
+        if (!confirm(`Remove this comment from ${targetPupil.name}'s dashboard?`)) return;
+        await deleteTeacherMessageForPupil(targetPupil, msgId);
+        render();
+      });
+    });
+
+    document.getElementById("btn-remind-missing-hw")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-remind-missing-hw");
+      const monthSel = document.getElementById("hw-matrix-copy-month");
+      const selectedMonth = monthSel?.value || state.hwMatrixMonth || DATA.homeworkMonths[0] || "";
+      state.hwMatrixMonth = selectedMonth;
+
+      const visibleClasses = getVisibleClassesForTeacher();
+      const visibleClassCodes = new Set(visibleClasses.map(c => String(c.code || "").toUpperCase()));
+      const isOwnerTeacher = Boolean(
+        state.user?.owner ||
+        state.user?.role === "admin" ||
+        (state.user?.name || "").toLowerCase().includes("straub")
+      );
+      const scoped = isOwnerTeacher || (state.user?.assignedClasses || []).includes("ALL")
+        ? state.pupils
+        : state.pupils.filter(p => visibleClassCodes.has(String(p.classCode || "").toUpperCase()));
+      const searchQ = (state.teacherSearchQuery || "").trim().toLowerCase();
+      const targetPupils = scoped.filter(p => {
+        if (state.teacherClassFilter !== "ALL") {
+          const f = String(state.teacherClassFilter || "").toUpperCase();
+          const pc = String(p.classCode || "").toUpperCase();
+          const pn = String(p.className || "").toUpperCase();
+          if (!(pc === f || pn === f || pc.startsWith(f) || f.startsWith(pc) || pn.includes(f))) return false;
+        }
+        return !searchQ || p.name?.toLowerCase().includes(searchQ) || p.classCode?.toLowerCase().includes(searchQ);
+      });
+
+      const monthQs = DATA.homework.filter(h => h.month === selectedMonth);
+      const monthTotalQ = monthQs.length;
+      const monthQIds = new Set(monthQs.map(h => h.id));
+      const missingPupils = targetPupils.filter(p => {
+        const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, p));
+        const done = new Set(pHw.filter(s => s.month === selectedMonth || monthQIds.has(s.questionId)).map(s => s.questionId)).size;
+        return done < monthTotalQ;
+      });
+
+      if (!missingPupils.length) {
+        alert(`All ${targetPupils.length} pupils in this view have completed ${selectedMonth} Homework!`);
+        return;
+      }
+
+      const defaultMsg = `Reminder: Please complete your missing ${selectedMonth} Homework on the Homework tab as soon as possible.`;
+      const customMsg = prompt(
+        `Send a Missing Homework comment to ${missingPupils.length} ${missingPupils.length === 1 ? "pupil" : "pupils"} who have not completed ${selectedMonth} Homework?\n\nEdit your message below (or click Cancel):`,
+        defaultMsg
+      );
+      if (!customMsg || !customMsg.trim()) return;
+      if (btn) { btn.disabled = true; btn.textContent = `Sending to ${missingPupils.length}…`; }
+      await Promise.all(missingPupils.map(p => sendTeacherMessageToPupil(p, customMsg.trim(), "homework")));
+      showCloudSyncToast(`✓ Sent ${selectedMonth} reminder to ${missingPupils.length} pupils`);
+      render();
     });
 
     document.querySelectorAll("[data-copy-class-link]").forEach(btn => {
