@@ -614,6 +614,9 @@
     newClassName: "",
     newClassCode: "",
     teacherClassFilter: "ALL",
+    teacherSubTab: "overview",
+    teacherStatusFilter: "all",
+    teacherLastListTab: "overview",
     importCsvText: "",
     importStatusMsg: "",
     selectedPupilInspect: null,
@@ -3787,15 +3790,36 @@
 
     const totalHwQuestions = DATA.homework.length || 35;
 
-    // Enrich each pupil record with their exact practice, homework, and case study metrics (matching original Floot uu() dashboard)
+    const selectedHwMonth = state.hwMatrixMonth || (DATA.homeworkMonths || [])[0] || "";
+    const shortHwMonth = selectedHwMonth ? selectedHwMonth.replace(/\s*20\d{2}/, "") : "Monthly";
+    const selectedMonthQs = DATA.homework.filter(h => h.month === selectedHwMonth);
+    const selectedMonthQIds = new Set(selectedMonthQs.map(h => h.id));
+    const selectedMonthTotalQ = selectedMonthQs.length;
+
+    // Enrich each pupil record with their exact practice, drills, homework, case study, and course-area metrics
     const enrichedPupils = filteredPupils.map(p => {
       const pAtt = state.attempts.filter(a => doesRecordBelongToPupil(a, p));
       const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, p));
       const pCs = state.caseAttempts.filter(c => doesRecordBelongToPupil(c, p));
+      const drillsCount = pAtt.filter(a => String(a.mode || "").toLowerCase() === "drill").length;
+      const practiceOnlyCount = pAtt.length - drillsCount;
       const avg = pAtt.length ? Math.round(pAtt.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pAtt.length) : (p.practiceAverage ?? null);
       const hwEarned = pHw.reduce((x, y) => x + Math.max(0, Math.min(Number(y.marks) || 0, Number(y.marksAvailable) || 0)), 0);
       const hwAvail = pHw.reduce((x, y) => x + (Number(y.marksAvailable) || 0), 0);
       const hwAvg = hwAvail > 0 ? Math.round((hwEarned / hwAvail) * 100) : (pHw.length ? Math.round(pHw.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pHw.length) : (p.homeworkAverage ?? null));
+      const monthHwSubs = pHw.filter(s => s.month === selectedHwMonth || selectedMonthQIds.has(s.questionId));
+      const monthHwDone = monthHwSubs.length;
+      const monthHwEarned = monthHwSubs.reduce((x, y) => x + Math.max(0, Math.min(Number(y.marks) || 0, Number(y.marksAvailable) || 0)), 0);
+      const monthHwAvail = monthHwSubs.reduce((x, y) => x + (Number(y.marksAvailable) || 0), 0);
+      const monthHwPct = monthHwAvail > 0 ? Math.round((monthHwEarned / monthHwAvail) * 100) : 0;
+      const monthHwStatus = monthHwDone === 0 ? "missing" : (selectedMonthTotalQ > 0 && monthHwDone >= selectedMonthTotalQ ? "full" : "partial");
+      const topicSet = new Set();
+      pAtt.forEach(a => { if (a.topic) topicSet.add(a.topic); });
+      pHw.forEach(h => {
+        const hwObj = DATA.homework.find(item => item.id === h.questionId);
+        if (hwObj?.topic || h.topic) topicSet.add(hwObj?.topic || h.topic);
+      });
+      const topicsCoveredList = Array.from(topicSet);
       const caseBest = pCs.length ? Math.max(...pCs.map(c => Math.round(((Number(c.marks) || 0) / Math.max(1, Number(c.marksAvailable) || 1)) * 100))) : null;
       const caseLatest = pCs.length ? Math.round(((Number(pCs[0].marks) || 0) / Math.max(1, Number(pCs[0].marksAvailable) || 1)) * 100) : null;
       const weakest = [...pAtt].sort((a, b) => a.percentage - b.percentage)[0];
@@ -3807,6 +3831,13 @@
         pAtt,
         pHw,
         pCs,
+        drillsCount,
+        practiceOnlyCount,
+        monthHwDone,
+        monthHwPct,
+        monthHwStatus,
+        topicsCoveredCount: topicsCoveredList.length,
+        topicsCoveredList,
         avg,
         hwAvg,
         caseBest,
@@ -3825,6 +3856,9 @@
     const totalCsCount = enrichedPupils.reduce((s, p) => s + p.pCs.length, 0);
     const below50Count = enrichedPupils.filter(p => p.avg !== null && p.avg < 50).length;
     const notStartedCount = enrichedPupils.filter(p => p.pAtt.length === 0 && p.pHw.length === 0 && p.pCs.length === 0 && !p.practiceAttempts).length;
+    const hwFullCount = enrichedPupils.filter(p => p.monthHwStatus === "full").length;
+    const hwPartialCount = enrichedPupils.filter(p => p.monthHwStatus === "partial").length;
+    const hwMissCount = enrichedPupils.filter(p => p.monthHwStatus === "missing").length;
 
     const inspectedPupil = state.selectedPupilInspect && state.selectedPupilInspect !== "ALL"
       ? enrichedPupils.find(p => p.userId === state.selectedPupilInspect || p.name === state.selectedPupilInspect) ||
@@ -3840,79 +3874,114 @@
         })()
       : null;
 
+    const teacherSubTab = state.teacherSubTab || "overview";
+    const statusFilter = state.teacherStatusFilter || "all";
+    const statusFilteredPupils = enrichedPupils.filter(p => {
+      if (statusFilter === "missing_hw") return p.monthHwStatus !== "full";
+      if (statusFilter === "done_hw") return p.monthHwStatus === "full";
+      if (statusFilter === "low_avg") return p.avg !== null && p.avg < 50;
+      if (statusFilter === "not_started") return p.pAtt.length === 0 && p.pHw.length === 0 && p.pCs.length === 0 && !p.practiceAttempts;
+      return true;
+    });
+    const inspectedFirst = inspectedPupil ? String(inspectedPupil.name || "").trim().split(/\s+/)[0] : "";
+
     return `
       <section class="section-panel">
-        <!-- ORIGINAL FLOOT TEACHER DASHBOARD HEADER & CONTROLS -->
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+        <!-- COMPACT TEACHER COMMAND HEADER -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
           <div>
-            <p class="kicker">TEACHER DASHBOARD · SIGNED IN AS ${escapeHtml((state.user?.name || "Mrs Straub").toUpperCase())}</p>
-            <h2 style="margin-bottom:4px;">${isOwnerTeacher ? "Teacher dashboard — class and pupil records" : `${escapeHtml(state.user?.name || "Teacher")}'s Class Dashboard`}</h2>
-            <p style="margin:0;color:var(--text-secondary);font-size:13.5px;">
-              ${isOwnerTeacher
-                ? "Each pupil appears once, linked to their signed-in account. Choose a class, then select a pupil from the dropdown (or click their name in the table) to inspect every saved answer, practice mark, and monthly homework result."
-                : `Showing only your allocated &amp; added classes: <strong>${visibleClasses.map(c => escapeHtml(c.name)).join(", ") || "None yet"}</strong>. Select a pupil to inspect their saved answers, practice marks, and monthly homework.`}
-            </p>
+            <p class="kicker" style="margin:0;">TEACHER DASHBOARD · ${escapeHtml((state.user?.name || "Mrs Straub").toUpperCase())}</p>
+            <h2 style="margin:2px 0 0 0;font-size:19px;">${isOwnerTeacher ? "Class Progress, Homework & Pupil Records" : `${escapeHtml(state.user?.name || "Teacher")}'s Class Dashboard`}</h2>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
             <button type="button" class="btn btn-outline btn-sm" id="btn-sync-cloud-now" style="border-color:#16a34a;color:#15803d;font-weight:700;">
-              🔄 Refresh Live Scores${state.cloudLastSynced ? ` (☁️ ${state.cloudPupilCount ?? 0} synced · ${escapeHtml(state.cloudLastSynced)})` : ""}
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('manage-classes-teachers-panel')?.scrollIntoView({behavior:'smooth'})" style="border-color:#7c3aed;color:#6d28d9;font-weight:700;">
-              ${isOwnerTeacher ? "🏫 Manage Classes &amp; Teachers" : "🏫 My Classes (+ Add Class)"}
+              🔄 Refresh Scores${state.cloudLastSynced ? ` (${escapeHtml(state.cloudLastSynced)})` : ""}
             </button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-export-csv">
-              ⬇ Download selected class report (CSV)
+              ⬇ Export CSV
             </button>
           </div>
         </div>
         ${state.cloudSyncError ? `
-          <div style="margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;font-size:13px;font-weight:700;">
+          <div style="margin-bottom:10px;padding:9px 12px;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;font-size:13px;font-weight:700;">
             ⚠️ ${escapeHtml(state.cloudSyncError)}
           </div>
         ` : ""}
 
-        <!-- CLASS & PUPIL DROPDOWN SELECTORS (Exact Original Floot Controls + Search) -->
-        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;padding:14px;background:#f8fafc;border-radius:12px;border:1px solid var(--border);">
-          <div style="min-width:200px;flex:1;">
-            <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">Class</label>
-            <select id="teacher-class-filter" style="width:100%;padding:9px 11px;">
-              <option value="ALL" ${state.teacherClassFilter === "ALL" ? "selected" : ""}>All my classes (${teacherScopedPupils.length} pupils)</option>
-              ${visibleClasses.map(c => `<option value="${escapeHtml(c.code)}" ${state.teacherClassFilter === c.code ? "selected" : ""}>${escapeHtml(c.name)} (Code: ${escapeHtml(c.code)})</option>`).join("")}
+        <!-- COMPACT 1-ROW FILTER BAR (CLASS · HW MONTH · SEARCH · QUICK PUPIL JUMP) -->
+        <div class="no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:12px;padding:11px 12px;background:#f8fafc;border-radius:12px;border:1px solid var(--border);">
+          <div>
+            <label for="teacher-class-filter" style="font-size:11.5px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">CLASS</label>
+            <select id="teacher-class-filter" style="width:100%;padding:7px 9px;font-size:13px;">
+              <option value="ALL" ${state.teacherClassFilter === "ALL" ? "selected" : ""}>All classes (${teacherScopedPupils.length})</option>
+              ${visibleClasses.map(c => `<option value="${escapeHtml(c.code)}" ${state.teacherClassFilter === c.code ? "selected" : ""}>${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`).join("")}
             </select>
           </div>
-          <div style="min-width:240px;flex:1.5;">
-            <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">Pupil (Select to inspect all saved answers &amp; homework marks)</label>
-            <select id="teacher-pupil-select" style="width:100%;padding:9px 11px;border-color:#7c3aed;font-weight:600;">
-              <option value="ALL" ${!inspectedPupil ? "selected" : ""}>All pupils — Select a pupil to inspect individual answers…</option>
-              ${classFilteredPupils.map(p => `<option value="${escapeHtml(p.userId)}" ${inspectedPupil?.userId === p.userId ? "selected" : ""}>${escapeHtml(p.name)} — ${escapeHtml(p.className || p.classCode)} (${escapeHtml(p.classCode)})</option>`).join("")}
+          <div>
+            <label for="hw-matrix-copy-month" style="font-size:11.5px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">HOMEWORK MONTH</label>
+            <select id="hw-matrix-copy-month" style="width:100%;padding:7px 9px;font-size:13px;font-weight:700;">
+              ${(DATA.homeworkMonths || []).map(m => `<option value="${escapeHtml(m)}" ${selectedHwMonth === m ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}
             </select>
           </div>
-          <div style="min-width:200px;flex:1;">
-            <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">Search Pupil Name</label>
+          <div>
+            <label for="teacher-pupil-search" style="font-size:11.5px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">SEARCH PUPIL</label>
             <input
               type="text"
               id="teacher-pupil-search"
-              placeholder="🔍 Type pupil name..."
+              placeholder="🔍 Type name..."
               value="${escapeHtml(state.teacherSearchQuery || "")}"
-              style="width:100%;padding:9px 11px;font-size:13.5px;"
+              style="width:100%;padding:7px 9px;font-size:13px;"
             />
+          </div>
+          <div>
+            <label for="teacher-pupil-select" style="font-size:11.5px;font-weight:800;color:var(--primary);display:block;margin-bottom:3px;">JUMP TO PUPIL ANSWERS</label>
+            <select id="teacher-pupil-select" style="width:100%;padding:7px 9px;font-size:13px;border-color:var(--primary);font-weight:600;">
+              <option value="ALL" ${!inspectedPupil ? "selected" : ""}>Select a pupil…</option>
+              ${classFilteredPupils.map(p => `<option value="${escapeHtml(p.userId)}" ${inspectedPupil?.userId === p.userId ? "selected" : ""}>${escapeHtml(p.name)} (${escapeHtml(p.classCode)})</option>`).join("")}
+            </select>
           </div>
         </div>
 
-        <!-- CLASS OVERVIEW STATUS BANNER & SUMMARY METRICS (Original Floot Layout) -->
-        <div role="status" style="padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;margin-bottom:12px;font-size:13.5px;">
-          <strong>Class overview:</strong> ${below50Count} pupil${below50Count === 1 ? "" : "s"} currently average below 50% on practice questions; ${notStartedCount} pupil${notStartedCount === 1 ? " has" : "s have"} not started. These are indicators for teacher review, not predictions of exam grades.
+        <!-- 4 CLICKABLE SUMMARY KPI CARDS -->
+        <div class="teacher-kpi-grid no-print">
+          <button type="button" class="teacher-kpi-card" data-teacher-kpi-jump="overview:all">
+            <span class="teacher-kpi-val">👥 ${enrichedPupils.length} Pupils</span>
+            <span class="teacher-kpi-lbl">${enrichedPupils.length - notStartedCount} active · ${notStartedCount} not started</span>
+          </button>
+          <button type="button" class="teacher-kpi-card" data-teacher-kpi-jump="overview:missing_hw" style="border-color:${hwMissCount + hwPartialCount > 0 ? "#fdba74" : "#86efac"};background:${hwMissCount + hwPartialCount > 0 ? "#fff7ed" : "#f0fdf4"};">
+            <span class="teacher-kpi-val" style="color:${hwMissCount + hwPartialCount > 0 ? "#9a3412" : "#15803d"};">📅 ${hwFullCount}/${enrichedPupils.length} Full HW</span>
+            <span class="teacher-kpi-lbl">${escapeHtml(shortHwMonth)}: ${hwPartialCount} part · ${hwMissCount} missing</span>
+          </button>
+          <button type="button" class="teacher-kpi-card" data-teacher-kpi-jump="overview:all">
+            <span class="teacher-kpi-val">📝 ${allFilteredAttempts.length ? avgPracticeAll + "%" : "—"} Avg</span>
+            <span class="teacher-kpi-lbl">${allFilteredAttempts.length} Qs · ${totalHwCount} HW · ${totalCsCount} Cases</span>
+          </button>
+          <button type="button" class="teacher-kpi-card" data-teacher-kpi-jump="overview:low_avg" style="border-color:${below50Count > 0 ? "#fca5a5" : "var(--border)"};">
+            <span class="teacher-kpi-val" style="color:${below50Count > 0 ? "#b91c1c" : "var(--text)"};">⚠️ ${below50Count} Below 50%</span>
+            <span class="teacher-kpi-lbl">Click to filter pupils needing support</span>
+          </button>
         </div>
 
-        <div style="display:flex;gap:24px;flex-wrap:wrap;padding:12px 16px;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;margin-bottom:18px;font-size:14px;">
-          <strong>👥 ${enrichedPupils.length} pupils</strong>
-          <strong>📝 ${allFilteredAttempts.length} practice attempts</strong>
-          <strong>📊 ${allFilteredAttempts.length ? avgPracticeAll + "%" : "—"} practice average</strong>
-          <strong>📅 ${totalHwCount} homework submissions</strong>
-          <strong>🏢 ${totalCsCount} case attempts</strong>
+        <!-- 5 CLEAN TEACHER SUB-TABS (NO MORE ENDLESS SCROLLING) -->
+        <div class="teacher-subtabs no-print" role="tablist" aria-label="Teacher dashboard sections">
+          <button type="button" class="teacher-subtab-btn ${teacherSubTab === "overview" ? "active" : ""}" data-teacher-subtab="overview">
+            📊 Class Overview (${enrichedPupils.length})
+          </button>
+          <button type="button" class="teacher-subtab-btn ${teacherSubTab === "homework" ? "active" : ""}" data-teacher-subtab="homework">
+            📅 Homework Matrix
+          </button>
+          <button type="button" class="teacher-subtab-btn ${teacherSubTab === "inspector" ? "active" : ""}" data-teacher-subtab="inspector">
+            👤 Pupil Answers${inspectedFirst ? ` · ${escapeHtml(inspectedFirst)}` : ""}
+          </button>
+          <button type="button" class="teacher-subtab-btn ${teacherSubTab === "tracking" ? "active" : ""}" data-teacher-subtab="tracking">
+            📋 Tracking Sheet
+          </button>
+          <button type="button" class="teacher-subtab-btn ${teacherSubTab === "manage" ? "active" : ""}" data-teacher-subtab="manage">
+            🏫 Classes &amp; Staff
+          </button>
         </div>
 
-        ${inspectedPupil ? (() => {
+        ${teacherSubTab === "inspector" ? (inspectedPupil ? (() => {
           const fmtDate = raw => {
             if (!raw) return "—";
             const d = new Date(raw);
@@ -4055,7 +4124,7 @@
                 ${prevPupil ? `<button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(prevPupil.userId)}" style="background:#fff;" title="View previous pupil: ${escapeHtml(prevPupil.name)}">◀ ${escapeHtml(prevPupil.name)}</button>` : ""}
                 ${nextPupil ? `<button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(nextPupil.userId)}" style="background:#fff;" title="View next pupil: ${escapeHtml(nextPupil.name)}">${escapeHtml(nextPupil.name)} ▶</button>` : ""}
                 <button type="button" class="btn btn-soft btn-sm" id="btn-print-pupil-record">🖨️ Print</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btn-close-pupil-inspect" style="background:#fff;">✕ Close</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-close-pupil-inspect" style="background:#fff;">← Back to Class</button>
               </div>
             </div>
 
@@ -4311,339 +4380,360 @@
             `}
           </section>
           `;
-        })() : ""}
-
-        <!-- 1-GLANCE HOMEWORK COMPLETION GRID -->
-        <section class="hw-matrix-card" aria-label="1-Glance Homework Completion Grid">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
-            <div>
-              <p class="kicker" style="margin:0;">1-GLANCE HOMEWORK MATRIX</p>
-              <h3 style="margin:2px 0 0 0;font-size:17px;">📅 Class Homework Completion Grid</h3>
-              <p style="margin:3px 0 0 0;font-size:13px;color:var(--text-secondary);">
-                Spot completed, partial, and missing monthly homework at a glance. Tap any pupil name to open their answers.
-              </p>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
-              <select id="hw-matrix-copy-month" style="width:auto;min-width:155px;padding:6px 10px;font-size:13px;">
-                ${(DATA.homeworkMonths || []).map(m => `<option value="${escapeHtml(m)}" ${(state.hwMatrixMonth || DATA.homeworkMonths[0]) === m ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}
-              </select>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-copy-missing-hw">
-                📋 Copy Missing Names
-              </button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-remind-missing-hw" style="border-color:#d97706;color:#b45309;font-weight:700;background:#fffbeb;">
-                💬 Remind Missing Pupils
-              </button>
+        })() : `
+          <div class="side-card" style="text-align:center;padding:24px 16px;">
+            <strong style="font-size:16px;display:block;margin-bottom:6px;">👤 Pick a Pupil to View Their Answers &amp; Send Comments</strong>
+            <p style="margin:0 0 14px 0;font-size:13.5px;color:var(--text-secondary);">Choose a pupil from the dropdown above, or tap any name below:</p>
+            <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-height:46vh;overflow:auto;">
+              ${enrichedPupils.length === 0
+                ? `<span style="color:var(--text-muted);font-size:13px;">No pupils in this class filter yet.</span>`
+                : enrichedPupils.map(p => `
+                    <button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:#fff;">
+                      👤 ${escapeHtml(p.name)} <small style="color:var(--text-muted);">(${escapeHtml(p.classCode)})</small>
+                    </button>
+                  `).join("")}
             </div>
           </div>
+        `) : ""}
 
-          <div class="data-table-wrap">
-            <table class="hw-matrix-table">
-              <thead>
-                <tr>
-                  <th>Pupil (${enrichedPupils.length})</th>
-                  ${(DATA.homeworkMonths || []).map(m => {
-                    const mCount = DATA.homework.filter(h => h.month === m).length;
-                    const shortM = m.replace(/\s*20\d{2}/, "");
-                    return `<th title="${escapeHtml(m)} (${mCount} questions)">${escapeHtml(shortM)}<br/><small style="font-weight:500;color:var(--text-muted);">/${mCount} Qs</small></th>`;
-                  }).join("")}
-                </tr>
-              </thead>
-              <tbody>
-                ${enrichedPupils.length === 0 ? `
-                  <tr><td colspan="${(DATA.homeworkMonths || []).length + 1}" style="text-align:center;color:var(--text-muted);padding:14px;">No pupils in this class filter yet.</td></tr>
-                ` : enrichedPupils.map(p => `
+        ${teacherSubTab === "overview" ? `
+          <div>
+            <!-- 1-CLICK QUICK STATUS FILTER PILLS + CHASE MISSING HW BUTTONS -->
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;" class="no-print">
+              <div class="teacher-filter-pills" style="margin:0;">
+                <button type="button" class="teacher-filter-pill ${statusFilter === "all" ? "active" : ""}" data-teacher-status-filter="all">All (${enrichedPupils.length})</button>
+                <button type="button" class="teacher-filter-pill ${statusFilter === "missing_hw" ? "active" : ""}" data-teacher-status-filter="missing_hw">🔴 Missing ${escapeHtml(shortHwMonth)} HW (${hwMissCount + hwPartialCount})</button>
+                <button type="button" class="teacher-filter-pill ${statusFilter === "done_hw" ? "active" : ""}" data-teacher-status-filter="done_hw">✅ Done ${escapeHtml(shortHwMonth)} HW (${hwFullCount})</button>
+                <button type="button" class="teacher-filter-pill ${statusFilter === "low_avg" ? "active" : ""}" data-teacher-status-filter="low_avg">⚠️ &lt;50% Avg (${below50Count})</button>
+                <button type="button" class="teacher-filter-pill ${statusFilter === "not_started" ? "active" : ""}" data-teacher-status-filter="not_started">⚪ Not Started (${notStartedCount})</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-copy-missing-hw" style="font-size:12px;">📋 Copy Missing ${escapeHtml(shortHwMonth)}</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-remind-missing-hw" style="border-color:#d97706;color:#b45309;font-weight:700;background:#fffbeb;font-size:12px;">💬 Remind Missing (${hwMissCount + hwPartialCount})</button>
+              </div>
+            </div>
+
+            <div class="teacher-scroll-table">
+              <table class="data-table" style="margin:0;">
+                <thead>
                   <tr>
-                    <td>
-                      <button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:var(--primary);font-weight:700;cursor:pointer;text-decoration:underline;text-align:left;">
-                        ${escapeHtml(p.name)}
-                      </button>
-                      <small style="display:block;color:var(--text-muted);font-size:11px;">${escapeHtml(p.classCode)}</small>
-                    </td>
-                    ${(DATA.homeworkMonths || []).map(m => {
-                      const monthQs = DATA.homework.filter(h => h.month === m);
-                      const monthTotalQ = monthQs.length;
-                      const monthQIds = new Set(monthQs.map(h => h.id));
-                      const pMonthSubs = p.pHw.filter(s => s.month === m || monthQIds.has(s.questionId));
-                      const done = pMonthSubs.length;
-                      if (done === 0) {
-                        return `<td><span class="hw-cell-badge hw-cell-miss">—</span></td>`;
-                      }
-                      const earned = pMonthSubs.reduce((acc, s) => acc + Math.max(0, Math.min(Number(s.marks) || 0, Number(s.marksAvailable) || 0)), 0);
-                      const avail = pMonthSubs.reduce((acc, s) => acc + (Number(s.marksAvailable) || 0), 0);
-                      const pct = avail > 0 ? Math.round((earned / avail) * 100) : 0;
-                      const cls = done >= monthTotalQ ? "hw-cell-full" : "hw-cell-part";
-                      return `<td><span class="hw-cell-badge ${cls}">${done >= monthTotalQ ? "✓ " : ""}${done}/${monthTotalQ} · ${pct}%</span></td>`;
-                    }).join("")}
+                    <th>Pupil / Class</th>
+                    <th>${escapeHtml(shortHwMonth)} HW</th>
+                    <th>All HW</th>
+                    <th>Sections Answered</th>
+                    <th>Avg &amp; Focus</th>
+                    <th>Inspect &amp; Comment</th>
                   </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- PUPIL ROSTER TABLE (Exact 6 Original Columns + Action Button) -->
-        <div class="data-table-wrap" style="margin-bottom:24px;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Pupil / class</th>
-                <th>Practice</th>
-                <th>Homework</th>
-                <th>Case studies</th>
-                <th>Priority / command</th>
-                <th>Last activity</th>
-                <th>Inspect &amp; Comment</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${enrichedPupils.length === 0 ? `
-                <tr><td colspan="7" style="text-align:center;color:var(--text-muted);">No pupils in this class yet. Pupils appear after joining with their class code.</td></tr>
-              ` : enrichedPupils.map(p => {
-                const isSelected = inspectedPupil?.userId === p.userId;
-                const hintsCount = p.pAtt.filter(v => v.hintUsed).length;
-                const msgCount = getTeacherMessagesForPupil(p).length;
-                return `
-                  <tr style="${isSelected ? "background:#ccfbf1;" : ""}">
-                    <td>
-                      <button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:#7c3aed;font-weight:800;font-size:14.5px;cursor:pointer;text-decoration:underline;text-align:left;">
-                        ${escapeHtml(p.name)}
-                      </button>
-                      <small style="display:block;color:var(--text-muted);">${escapeHtml(p.className || p.classCode)} (${escapeHtml(p.classCode)})</small>
-                    </td>
-                    <td>
-                      <strong>${p.pAtt.length} attempts</strong> · ${p.avg !== null ? `<span class="badge ${p.avg >= 70 ? "badge-success" : p.avg >= 50 ? "badge-warning" : "badge-danger"}">${p.avg}%</span>` : "—"}
-                      <small style="display:block;color:var(--text-muted);">${hintsCount} hints</small>
-                    </td>
-                    <td>
-                      <strong>${p.pHw.length}/${totalHwQuestions}</strong> · ${p.hwAvg !== null ? `<span class="badge ${p.hwAvg >= 70 ? "badge-success" : p.hwAvg >= 50 ? "badge-warning" : "badge-danger"}">${p.hwAvg}%</span>` : "—"}
-                    </td>
-                    <td>
-                      ${p.pCs.length} attempts · best ${p.caseBest === null ? "—" : p.caseBest + "%"}
-                      <small style="display:block;color:var(--text-muted);">Latest ${p.caseLatest === null ? "—" : p.caseLatest + "%"}</small>
-                    </td>
-                    <td>
-                      <strong>${escapeHtml(p.weakSub)}</strong>
-                      <small style="display:block;color:var(--text-muted);">${escapeHtml(p.weakCmd)}</small>
-                    </td>
-                    <td style="font-size:12px;color:var(--text-muted);">${escapeHtml(p.lastAct)}</td>
-                    <td>
-                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-soft btn-sm" data-inspect-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;">
-                          ${isSelected ? "✓ Viewing" : "📋 Answers"}
-                        </button>
-                        <button type="button" class="btn btn-outline btn-sm" data-open-msg-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;" title="Send a comment or missing homework note to ${escapeHtml(p.name)}">
-                          💬 ${msgCount ? `Notes (${msgCount})` : "Comment"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              }).join("")}
-            </tbody>
-          </table>
-        </div>
-
-        <!-- MANAGE CLASSES, CLASS LISTS & ROSTER IMPORT (Original Floot Sections) -->
-        <div class="two-col-layout">
-          <div class="side-card">
-            <h3 style="font-size:16px;margin-bottom:6px;">Manage Classes &amp; Class Lists</h3>
-            <p style="font-size:13px;color:var(--text-secondary);margin:0 0 10px 0;">
-              Signed in as <strong>${escapeHtml(state.user?.name || "Mrs Straub")}</strong>. Create classes or expand a class below to view its join code and pupil list:
-            </p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <input type="text" id="new-class-name" placeholder="Class name, e.g. 4B1" value="${escapeHtml(state.newClassName)}" style="flex:1;" />
-              <input type="text" id="new-class-code" placeholder="Unique class code" value="${escapeHtml(state.newClassCode)}" style="flex:1;" />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-save-class">Save new class</button>
-            </div>
-            <div style="display:grid;gap:8px;">
-              ${state.classes.map(c => {
-                const cCodeUpper = String(c.code || "").toUpperCase();
-                const cNameUpper = String(c.name || "").toUpperCase();
-                const clsPupils = state.pupils.filter(p => {
-                  const pc = String(p.classCode || "").toUpperCase();
-                  const pn = String(p.className || "").toUpperCase();
-                  return pc === cCodeUpper || pn === cNameUpper || (cNameUpper && pc.startsWith(cNameUpper));
-                });
-                const addedBy = getClassAddedByLabel(c);
-                return `
-                  <details style="padding:8px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;font-size:13.5px;">
-                    <summary style="font-weight:700;cursor:pointer;">${escapeHtml(c.name)} · ${clsPupils.length} pupils <span style="font-weight:500;color:var(--text-muted);font-size:12px;">(Added by: ${escapeHtml(addedBy)})</span></summary>
-                    <p style="margin:6px 0;">Join code: <strong>${escapeHtml(c.code)}</strong> · Added by: <strong>${escapeHtml(addedBy)}</strong> (share privately with this class)</p>
-                    <ul style="margin:0;padding-left:18px;">
-                      ${clsPupils.map(p => `<li><button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:#7c3aed;text-decoration:underline;cursor:pointer;">${escapeHtml(p.name)}</button></li>`).join("")}
-                    </ul>
-                  </details>
-                `;
-              }).join("")}
-            </div>
-          </div>
-
-          <div class="side-card">
-            <h3 style="font-size:16px;margin-bottom:6px;">Import Additional Pupils &amp; Class Codes</h3>
-            <p style="font-size:13px;color:var(--text-secondary);margin:0 0 8px 0;">
-              Paste lines of <code>Pupil Name, Class Code</code> to add more pupils to your class lists:
-            </p>
-            <textarea
-              id="import-csv-box"
-              rows="3"
-              placeholder="Jamie Smith, 4GBM1&#10;Ava MacLeod, 4FBM2"
-            >${escapeHtml(state.importCsvText)}</textarea>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
-              <button type="button" class="btn btn-soft btn-sm" id="btn-import-roster">
-                ✓ Import Class Codes &amp; Pupils
-              </button>
-              ${state.importStatusMsg ? `<span style="font-size:12.5px;color:var(--success);font-weight:600;">${escapeHtml(state.importStatusMsg)}</span>` : ""}
-            </div>
-          </div>
-        </div>
-        <!-- CLASS FULL TRACKING SHEET (CSV IMPORT / LIVE EDIT / EXPORT) -->
-        <div class="side-card" style="margin-top:20px;background:#ffffff;border:2px solid var(--border-strong);">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-            <div>
-              <p class="kicker" style="margin:0;">CLASS TRACKING &amp; MONITORING</p>
-              <h3 style="margin:2px 0 0 0;">📋 Full Class Tracking Sheet (Import, Update &amp; Export)</h3>
-              <p style="margin:4px 0 0 0;font-size:13px;color:var(--text-muted);">Import your Excel / Google Sheets tracking CSV, update grades, prelims, assignment marks &amp; notes right here (auto-saves), and export back to CSV anytime.</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" class="no-print">
-              <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
-                📥 Import Tracking CSV
-                <input type="file" id="tracking-csv-file" accept=".csv,text/csv" style="display:none;" />
-              </label>
-              <button type="button" class="btn btn-soft btn-sm" id="btn-export-tracking-csv">📤 Export CSV</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-add-tracking-row">➕ Add Pupil</button>
-            </div>
-          </div>
-
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;" class="no-print">
-            <label style="font-size:13px;font-weight:700;">Filter Class:</label>
-            <select id="tracking-class-filter" style="width:auto;min-width:140px;padding:6px 10px;">
-              <option value="All" ${state.trackingClassFilter === "All" ? "selected" : ""}>All My Classes</option>
-              ${visibleClasses.map(c => `<option value="${escapeHtml(c.name)}" ${state.trackingClassFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
-            </select>
-            <span id="tracking-save-status" style="font-size:12.5px;color:var(--primary);font-weight:600;">✓ Auto-saved on this device</span>
-          </div>
-
-          <div class="data-table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Pupil Name</th>
-                  <th>Class</th>
-                  <th>Target</th>
-                  <th>Working</th>
-                  <th>Prelim %</th>
-                  <th>Assignment /30</th>
-                  <th>Effort</th>
-                  <th>Teacher Notes / Next Steps</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(() => {
-                  const basePupils = (state.pupils || []).map(p => ({
-                    key: (p.name || "").trim().toLowerCase(),
-                    name: p.name,
-                    className: p.className || p.classCode || ""
-                  }));
-                  const extraKeys = Object.keys(state.trackingRecords || {}).filter(k => !basePupils.some(p => p.key === k));
-                  const allRows = [
-                    ...basePupils,
-                    ...extraKeys.map(k => ({
-                      key: k,
-                      name: state.trackingRecords[k]?.name || k,
-                      className: state.trackingRecords[k]?.className || ""
-                    }))
-                  ].filter(r => {
-                    const clsUpper = (r.className || "").toUpperCase();
-                    const inTeacherScope = isOwnerTeacher || (state.user?.assignedClasses || []).includes("ALL") || [...visibleClassCodes].some(c => clsUpper.includes(c));
-                    const matchesFilter = state.trackingClassFilter === "All" || clsUpper.includes(state.trackingClassFilter);
-                    return inTeacherScope && matchesFilter;
-                  });
-
-                  return allRows.map(r => {
-                    const rec = (state.trackingRecords || {})[r.key] || {};
-                    const cls = rec.className || r.className || "";
+                </thead>
+                <tbody>
+                  ${statusFilteredPupils.length === 0 ? `
+                    <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">No pupils match this filter. Try tapping <strong>All</strong> above.</td></tr>
+                  ` : statusFilteredPupils.map(p => {
+                    const msgCount = getTeacherMessagesForPupil(p).length;
+                    const monthBadge = p.monthHwStatus === "full"
+                      ? `<span class="hw-cell-badge hw-cell-full">✓ ${p.monthHwDone}/${selectedMonthTotalQ} · ${p.monthHwPct}%</span>`
+                      : p.monthHwStatus === "partial"
+                        ? `<span class="hw-cell-badge hw-cell-part">◐ ${p.monthHwDone}/${selectedMonthTotalQ} · ${p.monthHwPct}%</span>`
+                        : `<span class="hw-cell-badge hw-cell-miss">✗ Missing</span>`;
+                    const areasTip = p.topicsCoveredList.length ? `Course areas covered: ${p.topicsCoveredList.join(", ")}` : "No course areas answered yet";
                     return `
                       <tr>
-                        <td style="font-weight:700;white-space:nowrap;">${escapeHtml(rec.name || r.name)}</td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="className" value="${escapeHtml(cls)}" style="min-width:68px;padding:5px 7px;font-size:13px;" /></td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="target" value="${escapeHtml(rec.target || "")}" placeholder="A/B/C" style="min-width:58px;padding:5px 7px;font-size:13px;" /></td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="working" value="${escapeHtml(rec.working || "")}" placeholder="A/B/C" style="min-width:58px;padding:5px 7px;font-size:13px;" /></td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="prelim" value="${escapeHtml(rec.prelim || "")}" placeholder="%" style="min-width:64px;padding:5px 7px;font-size:13px;" /></td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="assignment" value="${escapeHtml(rec.assignment || "")}" placeholder="/30" style="min-width:64px;padding:5px 7px;font-size:13px;" /></td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="effort" value="${escapeHtml(rec.effort || "")}" placeholder="1-4" style="min-width:58px;padding:5px 7px;font-size:13px;" /></td>
-                        <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="notes" value="${escapeHtml(rec.notes || "")}" placeholder="Notes / interventions..." style="min-width:170px;padding:5px 7px;font-size:13px;" /></td>
+                        <td>
+                          <button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:var(--primary);font-weight:800;font-size:14px;cursor:pointer;text-decoration:underline;text-align:left;">
+                            ${escapeHtml(p.name)}
+                          </button>
+                          <small style="display:block;color:var(--text-muted);font-size:11.5px;">${escapeHtml(p.classCode)} · ${escapeHtml(p.lastAct)}</small>
+                        </td>
+                        <td>${monthBadge}</td>
+                        <td style="white-space:nowrap;">
+                          <strong>${p.pHw.length}/${totalHwQuestions}</strong>
+                          ${p.hwAvg !== null ? `<span class="badge ${p.hwAvg >= 70 ? "badge-success" : p.hwAvg >= 50 ? "badge-warning" : "badge-danger"}" style="margin-left:4px;font-size:11px;">${p.hwAvg}%</span>` : ""}
+                        </td>
+                        <td>
+                          <div class="section-mini-pills">
+                            <span class="sec-pill ${p.drillsCount ? "has-work" : ""}">⚡ Drills: ${p.drillsCount}</span>
+                            <span class="sec-pill ${p.practiceOnlyCount ? "has-work" : ""}">📝 Practice: ${p.practiceOnlyCount}</span>
+                            <span class="sec-pill ${p.pCs.length ? "has-cases" : ""}">🏢 Cases: ${p.pCs.length}</span>
+                            <span class="sec-pill ${p.topicsCoveredCount ? "has-areas" : ""}" title="${escapeHtml(areasTip)}">📚 ${p.topicsCoveredCount}/5 Areas</span>
+                          </div>
+                        </td>
+                        <td>
+                          ${p.avg !== null ? `<span class="badge ${p.avg >= 70 ? "badge-success" : p.avg >= 50 ? "badge-warning" : "badge-danger"}">${p.avg}%</span>` : `<span style="color:var(--text-muted);font-size:12px;">Not started</span>`}
+                          <small style="display:block;color:var(--text-muted);font-size:11.5px;margin-top:2px;">${escapeHtml(p.weakSub)} (${escapeHtml(p.weakCmd)})</small>
+                        </td>
+                        <td>
+                          <div style="display:flex;gap:5px;flex-wrap:nowrap;">
+                            <button type="button" class="btn btn-soft btn-sm" data-inspect-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;padding:5px 9px;font-size:12px;">
+                              📋 Answers
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" data-open-msg-pupil="${escapeHtml(p.userId)}" style="white-space:nowrap;padding:5px 9px;font-size:12px;" title="Send a comment or missing homework note to ${escapeHtml(p.name)}">
+                              💬 ${msgCount ? `(${msgCount})` : "Note"}
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     `;
-                  }).join("");
-                })()}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- MANAGE CLASSES & TEACHER ACCOUNTS -->
-        <div id="manage-classes-teachers-panel" style="margin-top:22px;padding:18px;border-radius:14px;background:#f8fafc;border:1.5px solid #cbd5e1;">
-          <h3 style="margin:0 0 6px 0;font-size:17px;color:#2e1065;">🏫 Manage Classes &amp; Teacher Accounts</h3>
-          <p style="margin:0 0 14px 0;font-size:13.5px;color:var(--text-secondary);">
-            Add new classes for pupils to join, and create personal teacher accounts so other Business teachers can sign in with their own name &amp; PIN to view their classes.
-          </p>
-
-          <!-- Add New Class -->
-          <div style="padding:14px;background:#fff;border-radius:10px;border:1px solid var(--border);margin-bottom:14px;">
-            <div style="font-weight:700;font-size:14px;margin-bottom:8px;">➕ Add a New Class</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <input type="text" id="add-class-name" placeholder="Class name (e.g. 4HBM1)" style="flex:1;min-width:160px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
-              <input type="text" id="add-class-code" placeholder="Join code (e.g. 4HBM1)" style="flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-add-class">➕ Add Class</button>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              ${visibleClasses.map(c => {
-                const addedBy = getClassAddedByLabel(c);
-                const isCoreClass = CORE_CLASS_CODES.has(String(c.code || "").trim().toUpperCase());
-                const canRemove = (isOwnerTeacher || (c.createdBy && (c.createdBy === state.user?.name || addedBy.toLowerCase() === getCurrentTeacherDisplayName().toLowerCase()))) && !isCoreClass;
-                return `
-                <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#f5f3ff;border:1px solid #c4b5fd;font-size:12.5px;font-weight:600;color:#4c1d95;">
-                  <span>${escapeHtml(c.name)} (Code: ${escapeHtml(c.code)})</span>
-                  <span style="font-size:11.5px;font-weight:500;color:#6d28d9;background:#ede9fe;padding:1px 7px;border-radius:999px;">Added by: ${escapeHtml(addedBy)}</span>
-                  <button type="button" data-copy-class-link="${escapeHtml(c.code)}" data-copy-class-name="${escapeHtml(c.name)}" style="border:none;background:#7c3aed;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;" title="Copy single-class pupil join link">🔗 Copy Pupil Link</button>
-                  ${canRemove ? `<button type="button" data-remove-class="${escapeHtml(c.id)}" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:800;padding:0 2px;" title="Remove class">✕</button>` : ""}
-                </span>
-              `;
-              }).join("")}
+                  }).join("")}
+                </tbody>
+              </table>
             </div>
           </div>
+        ` : ""}
 
-          ${isOwnerTeacher ? `
-            <!-- Manage Teacher Accounts (Owner Only) -->
-            <div style="padding:14px;background:#fff;border-radius:10px;border:1px solid var(--border);">
-              <div style="font-weight:700;font-size:14px;margin-bottom:6px;">👩‍🏫 Teacher Accounts (Give Other Teachers Their Own Login)</div>
-              <p style="margin:0 0 10px 0;font-size:12.5px;color:var(--text-secondary);">
-                Other teachers can sign in using the private teacher link (<code>?teacher=1</code>) <strong>or</strong> directly on the main app login screen by entering their Name and Personal PIN.
-              </p>
+        ${teacherSubTab === "homework" ? `
+          <section class="hw-matrix-card" style="margin:0;" aria-label="1-Glance Homework Completion Grid">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;font-size:16px;">📅 All-Months Homework Completion Matrix</h3>
+                <p style="margin:2px 0 0 0;font-size:12.5px;color:var(--text-secondary);">
+                  <strong>${escapeHtml(shortHwMonth)}:</strong> ${hwFullCount} full · ${hwPartialCount} partial · ${hwMissCount} missing. Tap any pupil name to open their submitted answers.
+                </p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-copy-missing-hw">
+                  📋 Copy Missing ${escapeHtml(shortHwMonth)} Names
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-remind-missing-hw" style="border-color:#d97706;color:#b45309;font-weight:700;background:#fffbeb;">
+                  💬 Remind Missing Pupils
+                </button>
+              </div>
+            </div>
+
+            <div class="teacher-scroll-table">
+              <table class="hw-matrix-table">
+                <thead>
+                  <tr>
+                    <th>Pupil (${enrichedPupils.length})</th>
+                    ${(DATA.homeworkMonths || []).map(m => {
+                      const mCount = DATA.homework.filter(h => h.month === m).length;
+                      const shortM = m.replace(/\s*20\d{2}/, "");
+                      return `<th title="${escapeHtml(m)} (${mCount} questions)" style="${m === selectedHwMonth ? "background:#ede9fe;" : ""}">${escapeHtml(shortM)}<br/><small style="font-weight:500;color:var(--text-muted);">/${mCount} Qs</small></th>`;
+                    }).join("")}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${enrichedPupils.length === 0 ? `
+                    <tr><td colspan="${(DATA.homeworkMonths || []).length + 1}" style="text-align:center;color:var(--text-muted);padding:14px;">No pupils in this class filter yet.</td></tr>
+                  ` : enrichedPupils.map(p => `
+                    <tr>
+                      <td>
+                        <button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:var(--primary);font-weight:700;cursor:pointer;text-decoration:underline;text-align:left;">
+                          ${escapeHtml(p.name)}
+                        </button>
+                        <small style="display:block;color:var(--text-muted);font-size:11px;">${escapeHtml(p.classCode)}</small>
+                      </td>
+                      ${(DATA.homeworkMonths || []).map(m => {
+                        const monthQs = DATA.homework.filter(h => h.month === m);
+                        const monthTotalQ = monthQs.length;
+                        const monthQIds = new Set(monthQs.map(h => h.id));
+                        const pMonthSubs = p.pHw.filter(s => s.month === m || monthQIds.has(s.questionId));
+                        const done = pMonthSubs.length;
+                        if (done === 0) {
+                          return `<td><span class="hw-cell-badge hw-cell-miss">—</span></td>`;
+                        }
+                        const earned = pMonthSubs.reduce((acc, s) => acc + Math.max(0, Math.min(Number(s.marks) || 0, Number(s.marksAvailable) || 0)), 0);
+                        const avail = pMonthSubs.reduce((acc, s) => acc + (Number(s.marksAvailable) || 0), 0);
+                        const pct = avail > 0 ? Math.round((earned / avail) * 100) : 0;
+                        const cls = done >= monthTotalQ ? "hw-cell-full" : "hw-cell-part";
+                        return `<td><span class="hw-cell-badge ${cls}">${done >= monthTotalQ ? "✓ " : ""}${done}/${monthTotalQ} · ${pct}%</span></td>`;
+                      }).join("")}
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ` : ""}
+
+        ${teacherSubTab === "tracking" ? `
+          <div class="side-card" style="background:#ffffff;border:1.5px solid var(--border-strong);">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;font-size:16.5px;">📋 Full Class Tracking Sheet (Import, Update &amp; Export)</h3>
+                <p style="margin:3px 0 0 0;font-size:12.5px;color:var(--text-muted);">Update targets, prelims, assignment marks &amp; notes right here (auto-saves), or import/export CSV anytime.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" class="no-print">
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
+                  📥 Import Tracking CSV
+                  <input type="file" id="tracking-csv-file" accept=".csv,text/csv" style="display:none;" />
+                </label>
+                <button type="button" class="btn btn-soft btn-sm" id="btn-export-tracking-csv">📤 Export CSV</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-add-tracking-row">➕ Add Pupil</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;" class="no-print">
+              <label style="font-size:13px;font-weight:700;">Filter Class:</label>
+              <select id="tracking-class-filter" style="width:auto;min-width:140px;padding:6px 10px;">
+                <option value="All" ${state.trackingClassFilter === "All" ? "selected" : ""}>All My Classes</option>
+                ${visibleClasses.map(c => `<option value="${escapeHtml(c.name)}" ${state.trackingClassFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
+              </select>
+              <span id="tracking-save-status" style="font-size:12.5px;color:var(--primary);font-weight:600;">✓ Auto-saved on this device</span>
+            </div>
+
+            <div class="teacher-scroll-table">
+              <table class="data-table" style="margin:0;">
+                <thead>
+                  <tr>
+                    <th>Pupil Name</th>
+                    <th>Class</th>
+                    <th>Target</th>
+                    <th>Working</th>
+                    <th>Prelim %</th>
+                    <th>Assignment /30</th>
+                    <th>Effort</th>
+                    <th>Teacher Notes / Next Steps</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${(() => {
+                    const basePupils = (state.pupils || []).map(p => ({
+                      key: (p.name || "").trim().toLowerCase(),
+                      name: p.name,
+                      className: p.className || p.classCode || ""
+                    }));
+                    const extraKeys = Object.keys(state.trackingRecords || {}).filter(k => !basePupils.some(p => p.key === k));
+                    const allRows = [
+                      ...basePupils,
+                      ...extraKeys.map(k => ({
+                        key: k,
+                        name: state.trackingRecords[k]?.name || k,
+                        className: state.trackingRecords[k]?.className || ""
+                      }))
+                    ].filter(r => {
+                      const clsUpper = (r.className || "").toUpperCase();
+                      const inTeacherScope = isOwnerTeacher || (state.user?.assignedClasses || []).includes("ALL") || [...visibleClassCodes].some(c => clsUpper.includes(c));
+                      const matchesFilter = state.trackingClassFilter === "All" || clsUpper.includes(state.trackingClassFilter);
+                      return inTeacherScope && matchesFilter;
+                    });
+
+                    return allRows.map(r => {
+                      const rec = (state.trackingRecords || {})[r.key] || {};
+                      const cls = rec.className || r.className || "";
+                      return `
+                        <tr>
+                          <td style="font-weight:700;white-space:nowrap;">${escapeHtml(rec.name || r.name)}</td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="className" value="${escapeHtml(cls)}" style="min-width:68px;padding:5px 7px;font-size:13px;" /></td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="target" value="${escapeHtml(rec.target || "")}" placeholder="A/B/C" style="min-width:58px;padding:5px 7px;font-size:13px;" /></td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="working" value="${escapeHtml(rec.working || "")}" placeholder="A/B/C" style="min-width:58px;padding:5px 7px;font-size:13px;" /></td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="prelim" value="${escapeHtml(rec.prelim || "")}" placeholder="%" style="min-width:64px;padding:5px 7px;font-size:13px;" /></td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="assignment" value="${escapeHtml(rec.assignment || "")}" placeholder="/30" style="min-width:64px;padding:5px 7px;font-size:13px;" /></td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="effort" value="${escapeHtml(rec.effort || "")}" placeholder="1-4" style="min-width:58px;padding:5px 7px;font-size:13px;" /></td>
+                          <td><input type="text" data-track-key="${escapeHtml(r.key)}" data-track-field="notes" value="${escapeHtml(rec.notes || "")}" placeholder="Notes / interventions..." style="min-width:170px;padding:5px 7px;font-size:13px;" /></td>
+                        </tr>
+                      `;
+                    }).join("");
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ""}
+
+        ${teacherSubTab === "manage" ? `
+          <div id="manage-classes-teachers-panel" style="display:flex;flex-direction:column;gap:14px;">
+            <!-- Add New Class & Copy Pupil Join Links -->
+            <div class="side-card" style="background:#fff;">
+              <h3 style="margin:0 0 6px 0;font-size:16px;color:#2e1065;">🏫 Add a New Class &amp; Pupil Join Links</h3>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-                <input type="text" id="new-teacher-name" placeholder="Teacher name (e.g. Mr Smith)" style="flex:1.2;min-width:150px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
-                <input type="text" id="new-teacher-pin" placeholder="Personal PIN (e.g. 4821)" style="flex:0.8;min-width:120px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
-                <input type="text" id="new-teacher-class" placeholder="Starting class (optional, e.g. 4HBM1)" style="flex:1.1;min-width:170px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
-                <button type="button" class="btn btn-primary btn-sm" id="btn-add-teacher">➕ Add Teacher</button>
+                <input type="text" id="add-class-name" placeholder="Class name (e.g. 4HBM1)" style="flex:1;min-width:160px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
+                <input type="text" id="add-class-code" placeholder="Join code (e.g. 4HBM1)" style="flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-class">➕ Add Class</button>
               </div>
-              <div style="display:flex;flex-direction:column;gap:6px;">
-                ${(state.teachers || []).map(t => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13px;">
-                    <div>
-                      <strong>${escapeHtml(t.name)}</strong> ${t.isOwner ? `<span class="badge badge-primary" style="margin-left:4px;">Lead Teacher</span>` : ""}
-                      · PIN: <code>${escapeHtml(t.pin)}</code>
-                      · Classes: <strong>${(t.assignedClasses || []).includes("ALL") ? "All classes" : ((t.assignedClasses || []).length ? escapeHtml(t.assignedClasses.join(", ")) : "No classes yet (can add own)")}</strong>
-                    </div>
-                    <div style="display:flex;gap:6px;align-items:center;">
-                      ${!t.isOwner ? `<button type="button" class="btn btn-outline btn-sm" data-copy-teacher-link="${escapeHtml(t.id)}" style="color:#7c3aed;border-color:#c4b5fd;">📋 Copy Personal Link</button>` : ""}
-                      ${!t.isOwner ? `<button type="button" class="btn btn-outline btn-sm" data-remove-teacher="${escapeHtml(t.id)}" style="color:#dc2626;border-color:#fca5a5;">Remove</button>` : ""}
-                    </div>
-                  </div>
-                `).join("")}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${visibleClasses.map(c => {
+                  const addedBy = getClassAddedByLabel(c);
+                  const isCoreClass = CORE_CLASS_CODES.has(String(c.code || "").trim().toUpperCase());
+                  const canRemove = (isOwnerTeacher || (c.createdBy && (c.createdBy === state.user?.name || addedBy.toLowerCase() === getCurrentTeacherDisplayName().toLowerCase()))) && !isCoreClass;
+                  return `
+                    <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#f5f3ff;border:1px solid #c4b5fd;font-size:12.5px;font-weight:600;color:#4c1d95;">
+                      <span>${escapeHtml(c.name)} (Code: ${escapeHtml(c.code)})</span>
+                      <span style="font-size:11.5px;font-weight:500;color:#6d28d9;background:#ede9fe;padding:1px 7px;border-radius:999px;">Added by: ${escapeHtml(addedBy)}</span>
+                      <button type="button" data-copy-class-link="${escapeHtml(c.code)}" data-copy-class-name="${escapeHtml(c.name)}" style="border:none;background:#7c3aed;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;" title="Copy single-class pupil join link">🔗 Copy Pupil Link</button>
+                      ${canRemove ? `<button type="button" data-remove-class="${escapeHtml(c.id)}" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:800;padding:0 2px;" title="Remove class">✕</button>` : ""}
+                    </span>
+                  `;
+                }).join("")}
               </div>
             </div>
-          ` : ""}
-        </div>
+
+            <div class="two-col-layout">
+              <div class="side-card">
+                <h3 style="font-size:15.5px;margin:0 0 8px 0;">📂 Expandable Class Lists</h3>
+                <div style="display:grid;gap:8px;">
+                  ${visibleClasses.map(c => {
+                    const cCodeUpper = String(c.code || "").toUpperCase();
+                    const cNameUpper = String(c.name || "").toUpperCase();
+                    const clsPupils = state.pupils.filter(p => {
+                      const pc = String(p.classCode || "").toUpperCase();
+                      const pn = String(p.className || "").toUpperCase();
+                      return pc === cCodeUpper || pn === cNameUpper || (cNameUpper && pc.startsWith(cNameUpper));
+                    });
+                    const addedBy = getClassAddedByLabel(c);
+                    return `
+                      <details style="padding:8px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;font-size:13.5px;">
+                        <summary style="font-weight:700;cursor:pointer;">${escapeHtml(c.name)} · ${clsPupils.length} pupils <span style="font-weight:500;color:var(--text-muted);font-size:12px;">(${escapeHtml(addedBy)})</span></summary>
+                        <p style="margin:6px 0;">Join code: <strong>${escapeHtml(c.code)}</strong></p>
+                        <ul style="margin:0;padding-left:18px;">
+                          ${clsPupils.map(p => `<li><button type="button" data-inspect-pupil="${escapeHtml(p.userId)}" style="background:none;border:none;padding:0;color:var(--primary);text-decoration:underline;cursor:pointer;">${escapeHtml(p.name)}</button></li>`).join("")}
+                        </ul>
+                      </details>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+
+              <div class="side-card">
+                <h3 style="font-size:15.5px;margin:0 0 6px 0;">📥 Import Additional Pupils &amp; Class Codes</h3>
+                <p style="font-size:13px;color:var(--text-secondary);margin:0 0 8px 0;">
+                  Paste lines of <code>Pupil Name, Class Code</code> to add more pupils:
+                </p>
+                <textarea
+                  id="import-csv-box"
+                  rows="3"
+                  placeholder="Jamie Smith, 4GBM1&#10;Ava MacLeod, 4FBM2"
+                >${escapeHtml(state.importCsvText)}</textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                  <button type="button" class="btn btn-soft btn-sm" id="btn-import-roster">
+                    ✓ Import Class Codes &amp; Pupils
+                  </button>
+                  ${state.importStatusMsg ? `<span style="font-size:12.5px;color:var(--success);font-weight:600;">${escapeHtml(state.importStatusMsg)}</span>` : ""}
+                </div>
+              </div>
+            </div>
+
+            ${isOwnerTeacher ? `
+              <!-- Manage Teacher Accounts (Owner Only) -->
+              <div class="side-card" style="background:#fff;">
+                <div style="font-weight:700;font-size:15px;margin-bottom:6px;">👩‍🏫 Teacher Accounts (Give Other Teachers Their Own Login)</div>
+                <p style="margin:0 0 10px 0;font-size:12.5px;color:var(--text-secondary);">
+                  Other teachers can sign in using the private teacher link (<code>?teacher=1</code>) <strong>or</strong> directly on the main app login screen by entering their Name and Personal PIN.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+                  <input type="text" id="new-teacher-name" placeholder="Teacher name (e.g. Mr Smith)" style="flex:1.2;min-width:150px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
+                  <input type="text" id="new-teacher-pin" placeholder="Personal PIN (e.g. 4821)" style="flex:0.8;min-width:120px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
+                  <input type="text" id="new-teacher-class" placeholder="Starting class (optional, e.g. 4HBM1)" style="flex:1.1;min-width:170px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:13.5px;" />
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-add-teacher">➕ Add Teacher</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  ${(state.teachers || []).map(t => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13px;">
+                      <div>
+                        <strong>${escapeHtml(t.name)}</strong> ${t.isOwner ? `<span class="badge badge-primary" style="margin-left:4px;">Lead Teacher</span>` : ""}
+                        · PIN: <code>${escapeHtml(t.pin)}</code>
+                        · Classes: <strong>${(t.assignedClasses || []).includes("ALL") ? "All classes" : ((t.assignedClasses || []).length ? escapeHtml(t.assignedClasses.join(", ")) : "No classes yet (can add own)")}</strong>
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${!t.isOwner ? `<button type="button" class="btn btn-outline btn-sm" data-copy-teacher-link="${escapeHtml(t.id)}" style="color:#7c3aed;border-color:#c4b5fd;">📋 Copy Personal Link</button>` : ""}
+                        ${!t.isOwner ? `<button type="button" class="btn btn-outline btn-sm" data-remove-teacher="${escapeHtml(t.id)}" style="color:#dc2626;border-color:#fca5a5;">Remove</button>` : ""}
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+          </div>
+        ` : ""}
       </section>
     `;
   }
@@ -8764,6 +8854,39 @@
       render();
     });
 
+    document.querySelectorAll("[data-teacher-subtab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tab = btn.getAttribute("data-teacher-subtab") || "overview";
+        state.teacherSubTab = tab;
+        if (tab === "overview" || tab === "homework") {
+          state.teacherLastListTab = tab;
+        }
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-teacher-status-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.teacherStatusFilter = btn.getAttribute("data-teacher-status-filter") || "all";
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-teacher-kpi-jump]").forEach(card => {
+      card.addEventListener("click", () => {
+        const spec = card.getAttribute("data-teacher-kpi-jump") || "overview:all";
+        const [tab, filter] = spec.split(":");
+        state.teacherSubTab = tab || "overview";
+        if (tab === "overview" || tab === "homework") {
+          state.teacherLastListTab = tab;
+        }
+        if (filter) {
+          state.teacherStatusFilter = filter;
+        }
+        render();
+      });
+    });
+
     document.getElementById("teacher-class-filter")?.addEventListener("change", e => {
       state.teacherClassFilter = e.target.value;
       state.selectedPupilInspect = null;
@@ -8772,7 +8895,18 @@
 
     document.getElementById("teacher-pupil-select")?.addEventListener("change", e => {
       const val = e.target.value;
-      state.selectedPupilInspect = val === "ALL" ? null : val;
+      if (val === "ALL") {
+        state.selectedPupilInspect = null;
+        if (state.teacherSubTab === "inspector") {
+          state.teacherSubTab = state.teacherLastListTab || "overview";
+        }
+      } else {
+        if (state.teacherSubTab === "overview" || state.teacherSubTab === "homework") {
+          state.teacherLastListTab = state.teacherSubTab;
+        }
+        state.selectedPupilInspect = val;
+        state.teacherSubTab = "inspector";
+      }
       render();
       if (state.selectedPupilInspect) {
         document.getElementById("teacher-pupil-inspector")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -8792,17 +8926,20 @@
     document.querySelectorAll("[data-inspect-pupil]").forEach(btn => {
       btn.addEventListener("click", () => {
         const uid = btn.getAttribute("data-inspect-pupil");
-        const isNavBtn = Boolean(btn.closest?.("#teacher-pupil-inspector"));
-        state.selectedPupilInspect = (!isNavBtn && state.selectedPupilInspect === uid) ? null : uid;
-        render();
-        if (state.selectedPupilInspect) {
-          document.getElementById("teacher-pupil-inspector")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!uid) return;
+        if (state.teacherSubTab === "overview" || state.teacherSubTab === "homework") {
+          state.teacherLastListTab = state.teacherSubTab;
         }
+        state.selectedPupilInspect = uid;
+        state.teacherSubTab = "inspector";
+        render();
+        document.getElementById("teacher-pupil-inspector")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });
 
     document.getElementById("btn-close-pupil-inspect")?.addEventListener("click", () => {
       state.selectedPupilInspect = null;
+      state.teacherSubTab = state.teacherLastListTab || "overview";
       render();
     });
 
@@ -8956,6 +9093,7 @@
 
     document.getElementById("hw-matrix-copy-month")?.addEventListener("change", e => {
       state.hwMatrixMonth = e.target.value;
+      render();
     });
 
     document.getElementById("btn-copy-missing-hw")?.addEventListener("click", () => {
@@ -9004,10 +9142,11 @@
         : `All ${targetPupils.length} pupils have completed ${selectedMonth} Homework!`;
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
+        const origLabel = btn?.textContent || "📋 Copy Missing Names";
         navigator.clipboard.writeText(reportText).then(() => {
           if (btn) {
             btn.textContent = `✓ Copied (${missingLines.length})`;
-            setTimeout(() => { btn.textContent = "📋 Copy Missing Names"; }, 2400);
+            setTimeout(() => { btn.textContent = origLabel; }, 2400);
           }
         }).catch(() => prompt(`Missing ${selectedMonth} Homework:`, reportText));
       } else {
@@ -9080,7 +9219,11 @@
       btn.addEventListener("click", () => {
         const uid = btn.getAttribute("data-open-msg-pupil");
         if (!uid) return;
+        if (state.teacherSubTab === "overview" || state.teacherSubTab === "homework") {
+          state.teacherLastListTab = state.teacherSubTab;
+        }
         state.selectedPupilInspect = uid;
+        state.teacherSubTab = "inspector";
         state.teacherMsgSentToast = "";
         render();
         setTimeout(() => {
