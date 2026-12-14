@@ -1998,3 +1998,28 @@ textarea:focus {
 
 
 
+
+/* LIVE IN-APP TEACHER COMMENT NOTIFICATION POPUP */
+@keyframes notifSlideDown {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pupil-notif-popup {
+  position: sticky;
+  top: 10px;
+  z-index: 950;
+  max-width: 1180px;
+  margin: 10px auto 0;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 12px 30px rgba(217, 119, 6, 0.22);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  animation: notifSlideDown 0.28s ease-out;
+}

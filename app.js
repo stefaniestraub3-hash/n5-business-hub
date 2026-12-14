@@ -411,6 +411,8 @@
       pendingCloudQueue: [],
       hwDraftsByPupil: {},
       readTeacherMessageIds: [],
+      notifiedTeacherMessageIds: [],
+      notifPromptDismissed: false,
       weakQuizRecentIds: [],
       quizzerStats: { completed: 0, bestPct: 0, bestStreak: 0 }
     };
@@ -445,6 +447,8 @@
         pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : [],
         hwDraftsByPupil: state.hwDraftsByPupil || {},
         readTeacherMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : [],
+        notifiedTeacherMessageIds: Array.isArray(state.notifiedTeacherMessageIds) ? state.notifiedTeacherMessageIds.slice(-200) : [],
+        notifPromptDismissed: Boolean(state.notifPromptDismissed),
         weakQuizRecentIds: Array.isArray(state.weakQuizRecentIds) ? state.weakQuizRecentIds.slice(-40) : [],
         quizzerStats: state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0 }
       }));
@@ -650,10 +654,17 @@
     mockTimerId: null,
     // Optional Firebase/Cloud Sync URL
     cloudSyncUrl: saved.cloudSyncUrl || "",
-    // Teacher-to-pupil comments & read receipts
+    // Teacher-to-pupil comments, notifications & read receipts
     readTeacherMessageIds: Array.isArray(saved.readTeacherMessageIds) ? saved.readTeacherMessageIds : [],
+    notifiedTeacherMessageIds: Array.isArray(saved.notifiedTeacherMessageIds) ? saved.notifiedTeacherMessageIds : [],
+    notifPromptDismissed: Boolean(saved.notifPromptDismissed),
+    activePopupNotifMsg: null,
+    notifStatusNote: "",
     teacherMsgDraft: "",
-    teacherMsgCategory: "homework",
+    teacherMsgCategory: "praise",
+    teacherMsgTemplateIdx: 0,
+    teacherMsgForPupilId: "",
+    teacherMsgAutoFilled: true,
     teacherMsgSentToast: "",
     cloudPupilReadMsgs: {}
   };
@@ -1568,9 +1579,226 @@
     if (!ids.length) return;
     const next = Array.from(new Set([...(state.readTeacherMessageIds || []), ...ids])).slice(-200);
     state.readTeacherMessageIds = next;
+    state.notifiedTeacherMessageIds = Array.from(new Set([...(state.notifiedTeacherMessageIds || []), ...ids])).slice(-200);
+    if (state.activePopupNotifMsg && ids.includes(state.activePopupNotifMsg.id)) {
+      state.activePopupNotifMsg = null;
+    }
     state.progressUpdatedAt = Date.now();
     saveLocalState();
+    syncHomeScreenBadge();
+    syncNotifConfigToServiceWorker();
     syncPupilProgressToCloud(true);
+  }
+
+  const BASE_DOC_TITLE = "National 5 Business Management Revision Hub";
+  const HUB_SHORT_TITLE = "N5 Business";
+  const HUB_NOTIF_ICON = "./n5-app-icon.png";
+
+  function getNotifPermissionState() {
+    if (typeof window === "undefined" || typeof Notification === "undefined") return "unsupported";
+    return Notification.permission || "default";
+  }
+
+  function syncHomeScreenBadge() {
+    try {
+      const isPupil = state.user && state.user.role === "user";
+      const unreadCount = isPupil ? getUnreadTeacherMessagesForPupil(state.user).length : 0;
+      if (typeof navigator !== "undefined") {
+        if (unreadCount > 0 && typeof navigator.setAppBadge === "function") {
+          navigator.setAppBadge(unreadCount).catch(() => {});
+        } else if (unreadCount === 0 && typeof navigator.clearAppBadge === "function") {
+          navigator.clearAppBadge().catch(() => {});
+        }
+      }
+      if (typeof document !== "undefined") {
+        document.title = unreadCount > 0 ? `(${unreadCount}) ${BASE_DOC_TITLE}` : BASE_DOC_TITLE;
+      }
+    } catch {}
+  }
+
+  async function syncNotifConfigToServiceWorker() {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const isPupil = state.user && state.user.role === "user";
+      const pupilKey = isPupil ? safeFirebaseKey(findTrackingKeyForPupil(state.user)) : "";
+      const payload = {
+        type: "SYNC_NOTIF_CONFIG",
+        config: isPupil && pupilKey ? {
+          cloudBase: resolvedCloudBase,
+          pupilKey,
+          pupilName: state.user.name || "",
+          appTitle: HUB_SHORT_TITLE,
+          iconUrl: HUB_NOTIF_ICON,
+          readIds: (state.readTeacherMessageIds || []).slice(-200),
+          notifiedIds: (state.notifiedTeacherMessageIds || []).slice(-200)
+        } : {}
+      };
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage(payload);
+      } else if (reg && reg.active) {
+        reg.active.postMessage(payload);
+      }
+      if (isPupil && reg && "periodicSync" in reg && getNotifPermissionState() === "granted") {
+        try {
+          const perm = navigator.permissions ? await navigator.permissions.query({ name: "periodic-background-sync" }) : null;
+          if (!perm || perm.state === "granted") {
+            await reg.periodicSync.register("check-teacher-messages", { minInterval: 15 * 60 * 1000 });
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+
+  async function showDeviceTeacherNotification(title, body, msgId = "") {
+    if (getNotifPermissionState() !== "granted") return;
+    const opts = {
+      body: String(body || "Open the hub to read your teacher's comment.").slice(0, 180),
+      icon: HUB_NOTIF_ICON,
+      badge: HUB_NOTIF_ICON,
+      tag: msgId ? `teacher-msg-${msgId}` : "teacher-comment",
+      renotify: true,
+      data: { url: "./index.html?openComments=1", msgId }
+    };
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg && typeof reg.showNotification === "function") {
+          await reg.showNotification(title, opts);
+          return;
+        }
+      }
+    } catch {}
+    try {
+      const n = new Notification(title, opts);
+      n.onclick = () => {
+        window.focus();
+        openPupilTeacherCommentsView();
+        n.close();
+      };
+    } catch {}
+  }
+
+  function openPupilTeacherCommentsView() {
+    if (!state.user || state.user.role !== "user") return;
+    state.activePopupNotifMsg = null;
+    state.activeTab = "dashboard";
+    render();
+    setTimeout(() => {
+      document.getElementById("pupil-teacher-messages-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+  }
+
+  function notifyPupilOfNewTeacherMessages() {
+    syncHomeScreenBadge();
+    if (!state.user || state.user.role !== "user") return;
+    const unread = getUnreadTeacherMessagesForPupil(state.user);
+    const notifiedSet = new Set(state.notifiedTeacherMessageIds || []);
+    const fresh = unread.filter(m => m && m.id && !notifiedSet.has(m.id));
+    if (fresh.length) {
+      fresh.forEach(m => notifiedSet.add(m.id));
+      state.notifiedTeacherMessageIds = Array.from(notifiedSet).slice(-200);
+      const newest = fresh[0];
+      state.activePopupNotifMsg = newest;
+      const cat = TEACHER_MSG_CATEGORIES[newest.category] || TEACHER_MSG_CATEGORIES.work;
+      const title = `${cat.icon} ${cat.label} — ${HUB_SHORT_TITLE}`;
+      const body = fresh.length > 1
+        ? `${newest.from || "Your Teacher"}: ${newest.text} (+${fresh.length - 1} more)`
+        : `${newest.from || "Your Teacher"}: ${newest.text}`;
+      showDeviceTeacherNotification(title, body, newest.id);
+    }
+    syncNotifConfigToServiceWorker();
+  }
+
+  async function requestPupilNotifications() {
+    const perm = getNotifPermissionState();
+    if (perm === "unsupported") {
+      state.showTopPhoneModal = true;
+      state.notifStatusNote = isStandaloneApp
+        ? "Notifications are not supported by this browser version — you will still see instant comment pop-ups inside the app."
+        : "On iPhone/iPad: tap Share (↑) → Add to Home Screen first, then open the saved app icon to turn on Home Screen notifications & red badge alerts!";
+      render();
+      return;
+    }
+    if (perm === "denied") {
+      state.notifStatusNote = "Notifications are currently blocked in your phone/browser settings. Go to Settings → Notifications → " + HUB_SHORT_TITLE + " to allow alerts.";
+      render();
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      if (result === "granted") {
+        state.notifStatusNote = "✓ Notifications are ON! You'll get alerts & Home Screen badge numbers whenever your teacher sends a comment.";
+        state.notifPromptDismissed = true;
+        saveLocalState();
+        syncHomeScreenBadge();
+        syncNotifConfigToServiceWorker();
+        showDeviceTeacherNotification(
+          `🔔 Alerts Enabled — ${HUB_SHORT_TITLE}`,
+          "You'll now receive notifications and Home Screen badge alerts whenever your teacher sends comments or homework reminders!",
+          "welcome-notif"
+        );
+      } else {
+        state.notifStatusNote = "Notifications were not enabled. You can still turn them on anytime using the 🔔 button at the top.";
+      }
+    } catch {
+      state.notifStatusNote = "Could not open notification permission prompt on this device — in-app pop-up alerts are still active!";
+    }
+    render();
+  }
+
+  function renderPupilNotificationBanner() {
+    const m = state.activePopupNotifMsg;
+    if (!m || !state.user || state.user.role !== "user") return "";
+    const cat = TEACHER_MSG_CATEGORIES[m.category] || TEACHER_MSG_CATEGORIES.work;
+    return `
+      <div id="pupil-live-notif-banner" class="pupil-notif-popup no-print" role="alert" aria-live="assertive">
+        <div style="flex:1;min-width:220px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="badge ${cat.badge}" style="font-size:11.5px;">${cat.icon} New ${escapeHtml(cat.label)}</span>
+            <strong style="font-size:13.5px;color:#92400e;">From ${escapeHtml(m.from || "Your Teacher")}</strong>
+          </div>
+          <div style="font-size:13.5px;color:#1e293b;line-height:1.45;">${escapeHtml(String(m.text || "").slice(0, 220))}${String(m.text || "").length > 220 ? "…" : ""}</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-popup-open-comment" style="background:#d97706;border-color:#d97706;">💬 View Comment</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-popup-mark-read" data-popup-msg-id="${escapeHtml(m.id)}" style="background:#fff;">✓ Mark Read</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-popup-dismiss" style="background:#fff;padding:4px 8px;" aria-label="Dismiss alert">✕</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPupilNotifOptInCard() {
+    if (!state.user || state.user.role !== "user") return "";
+    const perm = getNotifPermissionState();
+    if (perm === "granted" && !state.notifStatusNote) return "";
+    if (state.notifPromptDismissed && !state.notifStatusNote) return "";
+    const isIosSafariNotInstalled = !isStandaloneApp && /iphone|ipad|ipod/i.test(navigator.userAgent || "") && perm === "unsupported";
+    return `
+      <div class="no-print" style="margin:12px 0 0 0;padding:12px 15px;border-radius:12px;background:${perm === "granted" ? "#f0fdf4" : "#f5f3ff"};border:1.5px solid ${perm === "granted" ? "#86efac" : "#c4b5fd"};display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;">
+          <strong style="font-size:13.5px;color:${perm === "granted" ? "#166534" : "#4c1d95"};display:block;">
+            ${perm === "granted" ? "🔔 Teacher Comment Notifications Are ON" : "🔔 Get Notified When Your Teacher Sends Comments"}
+          </strong>
+          <span style="font-size:12.5px;color:var(--text-secondary);">
+            ${state.notifStatusNote
+              ? escapeHtml(state.notifStatusNote)
+              : isIosSafariNotInstalled
+                ? "Save this app to your iPhone Home Screen (tap Share ↑ → Add to Home Screen), then open the Home Screen icon to turn on notification alerts & red icon badges!"
+                : "Turn on alerts so praise, next steps, and missing homework notes pop up with a Home Screen icon badge."}
+          </span>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          ${perm !== "granted" ? `
+            <button type="button" class="btn btn-primary btn-sm" id="btn-optin-pupil-notifs">
+              ${isIosSafariNotInstalled ? "📲 How to Add to Home Screen" : "🔔 Turn On Alerts"}
+            </button>
+          ` : ""}
+          <button type="button" class="btn btn-outline btn-sm" id="btn-dismiss-notif-prompt" style="background:#fff;font-size:12px;">Hide</button>
+        </div>
+      </div>
+    `;
   }
 
   function renderPupilTeacherMessagesCard(opts = {}) {
@@ -1950,6 +2178,7 @@
             state.cloudPupilCount = db.pupils ? Object.keys(db.pupils).length : 0;
             state.cloudLastSynced = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
             lastSyncTimestamp = Date.now();
+            notifyPupilOfNewTeacherMessages();
             saveLocalState();
             // Never interrupt the login screen, active typing, OR an embedded YouTube video!
             const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
@@ -6335,6 +6564,11 @@
                 💬 ${getUnreadTeacherMessagesForPupil(state.user).length} New Teacher ${getUnreadTeacherMessagesForPupil(state.user).length === 1 ? "Note" : "Notes"}
               </button>
             ` : ""}
+            ${!isTeacher ? `
+              <button type="button" class="btn btn-outline btn-sm no-print" id="btn-enable-pupil-notifs" style="${getNotifPermissionState() === "granted" ? "background:#f0fdf4;border-color:#86efac;color:#15803d;font-weight:700;" : ""}" title="Enable teacher comment notifications &amp; Home Screen icon badge alerts">
+                ${getNotifPermissionState() === "granted" ? "🔔 Alerts ON" : "🔔 Enable Alerts"}
+              </button>
+            ` : ""}
             <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Dyslexia Overlays &amp; Read Aloud Speed">
               ♿ Reading
             </button>
@@ -6351,6 +6585,7 @@
             </button>
           </div>
         </header>
+        ${!isTeacher ? renderPupilNotificationBanner() : ""}
         ${state.showA11yBar ? `
           <div class="a11y-toolbar no-print" role="toolbar" aria-label="Reading and accessibility controls">
             <div class="a11y-group">
@@ -6444,6 +6679,7 @@
             </div>
 
             ${!isTeacher ? renderPupilTeacherMessagesCard() : ""}
+            ${!isTeacher ? renderPupilNotifOptInCard() : ""}
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px;">
               <button type="button" class="btn btn-primary btn-sm" data-tab="booster" style="background:#059669;border-color:#059669;">🚀 Grade Booster</button>
@@ -7036,7 +7272,11 @@
         await waitForPendingCloudSaves(2500);
       }
       state.user = null;
+      state.activePopupNotifMsg = null;
+      state.notifStatusNote = "";
       state.activeTab = "dashboard";
+      syncHomeScreenBadge();
+      syncNotifConfigToServiceWorker();
       state.showTeacherLogin = isTeacherUrl;
       state.teacherUnlocked = false;
       state.teacherPinInput = "";
@@ -8472,13 +8712,51 @@
       }
     });
 
-    // TEACHER-TO-PUPIL COMMENTS & MISSING HOMEWORK REMINDERS
+    // TEACHER-TO-PUPIL COMMENTS, HOME SCREEN ALERTS & MISSING HOMEWORK REMINDERS
     document.getElementById("btn-jump-teacher-msgs")?.addEventListener("click", () => {
-      state.activeTab = "dashboard";
+      openPupilTeacherCommentsView();
+    });
+
+    document.getElementById("btn-enable-pupil-notifs")?.addEventListener("click", () => {
+      if (getNotifPermissionState() === "granted") {
+        state.notifStatusNote = "✓ Notifications are ON! You'll get alerts & Home Screen badge numbers whenever your teacher sends a comment.";
+        state.notifPromptDismissed = false;
+        showDeviceTeacherNotification(
+          `🔔 Test Alert — ${HUB_SHORT_TITLE}`,
+          "Notifications are working! Any new teacher comments or missing homework notes will appear like this.",
+          `test-${Date.now()}`
+        );
+        render();
+      } else {
+        requestPupilNotifications();
+      }
+    });
+
+    document.getElementById("btn-optin-pupil-notifs")?.addEventListener("click", () => {
+      requestPupilNotifications();
+    });
+
+    document.getElementById("btn-dismiss-notif-prompt")?.addEventListener("click", () => {
+      state.notifPromptDismissed = true;
+      state.notifStatusNote = "";
+      saveLocalState();
       render();
-      setTimeout(() => {
-        document.getElementById("pupil-teacher-messages-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 40);
+    });
+
+    document.getElementById("btn-popup-open-comment")?.addEventListener("click", () => {
+      openPupilTeacherCommentsView();
+    });
+
+    document.getElementById("btn-popup-mark-read")?.addEventListener("click", () => {
+      const msgId = document.getElementById("btn-popup-mark-read")?.getAttribute("data-popup-msg-id");
+      if (msgId) markTeacherMessagesRead([msgId]);
+      state.activePopupNotifMsg = null;
+      render();
+    });
+
+    document.getElementById("btn-popup-dismiss")?.addEventListener("click", () => {
+      state.activePopupNotifMsg = null;
+      render();
     });
 
     document.querySelectorAll("[data-mark-msg-read]").forEach(btn => {
@@ -9182,6 +9460,17 @@
   };
   window.addEventListener("pagehide", flushDraftsOnLeave);
   window.addEventListener("beforeunload", flushDraftsOnLeave);
+  const wantsOpenCommentsOnBoot = (() => {
+    try { return new URLSearchParams(window.location.search).get("openComments") === "1"; } catch { return false; }
+  })();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", e => {
+      if (e.data && e.data.type === "OPEN_TEACHER_COMMENTS") {
+        openPupilTeacherCommentsView();
+      }
+    });
+  }
+  syncHomeScreenBadge();
   syncFromServer().then(async () => {
     if (pendingUrlLogin && !state.user) {
       const { pupil, code } = pendingUrlLogin;
@@ -9192,19 +9481,24 @@
       }
       render();
     }
+    if (wantsOpenCommentsOnBoot && state.user && state.user.role === "user") {
+      try { window.history.replaceState({}, "", window.location.pathname); } catch {}
+      openPupilTeacherCommentsView();
+    }
   });
   setInterval(() => {
     if (document.visibilityState === "visible" && !isVideoActiveOnPage() && (state.user || state.activeTab === "teacher")) {
       syncFromServer();
     }
-  }, 30000);
+  }, 15000);
   const syncOnResume = () => {
-    if (document.visibilityState === "visible" && !isVideoActiveOnPage() && Date.now() - lastSyncTimestamp > 5000) {
+    if (document.visibilityState === "visible" && !isVideoActiveOnPage() && Date.now() - lastSyncTimestamp > 4000) {
       syncFromServer();
     }
   };
   document.addEventListener("visibilitychange", syncOnResume);
   window.addEventListener("pageshow", syncOnResume);
+  window.addEventListener("focus", syncOnResume);
   window.addEventListener("offline", () => {
     state.isOnline = false;
     updateCloudStatusPillInPlace();
