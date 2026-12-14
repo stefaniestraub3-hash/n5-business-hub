@@ -1327,11 +1327,123 @@
   }
 
   const TEACHER_MSG_CATEGORIES = {
+    praise: { label: "Praise / Well Done", icon: "⭐", bg: "#f0fdf4", border: "#86efac", text: "#166534", badge: "badge-success" },
+    nextsteps: { label: "Next Steps", icon: "🎯", bg: "#f5f3ff", border: "#c4b5fd", text: "#5b21b6", badge: "badge-primary" },
     homework: { label: "Missing Homework", icon: "📅", bg: "#fff7ed", border: "#fdba74", text: "#9a3412", badge: "badge-warning" },
-    work: { label: "Work Feedback", icon: "📝", bg: "#eef2ff", border: "#a5b4fc", text: "#3730a3", badge: "badge-primary" },
-    praise: { label: "Well Done", icon: "⭐", bg: "#f0fdf4", border: "#86efac", text: "#166534", badge: "badge-success" },
-    reminder: { label: "Reminder", icon: "📌", bg: "#f8fafc", border: "#cbd5e1", text: "#334155", badge: "badge" }
+    work: { label: "Work / Exam Feedback", icon: "📝", bg: "#eef2ff", border: "#a5b4fc", text: "#3730a3", badge: "badge-primary" },
+    reminder: { label: "Reminder / Support", icon: "📌", bg: "#f8fafc", border: "#cbd5e1", text: "#334155", badge: "badge" }
   };
+
+  function getTeacherCommentTemplates(pupil, category) {
+    const firstName = String(pupil?.name || "there").trim().split(/\s+/)[0];
+    const pAtt = pupil ? (state.attempts || []).filter(a => doesRecordBelongToPupil(a, pupil)) : [];
+    const weakest = [...pAtt].sort((a, b) => (Number(a.percentage) || 0) - (Number(b.percentage) || 0))[0];
+    const weakArea = weakest ? `${weakest.subtopic || weakest.topic} (${weakest.primaryCommand || "describe"} questions)` : "Command Word Drills";
+    const missingHw = pupil ? getMissingHomeworkSummaryForPupil(pupil) : `Hi ${firstName}, please catch up on your missing Monthly Homework on the Hub before our next lesson.`;
+
+    const bank = {
+      praise: [
+        {
+          label: "⭐ Great effort & progress",
+          text: `Well done ${firstName} — fantastic effort and strong progress on your recent National 5 Business Management work! Keep up this positive attitude.`
+        },
+        {
+          label: "⭐ Strong SQA command word answers",
+          text: `Great work ${firstName}! You are using SQA command words well and developing your points clearly to pick up full marks.`
+        },
+        {
+          label: "⭐ Brilliant Monthly Homework effort",
+          text: `Brilliant effort on your Monthly Homework, ${firstName} — your answers show real improvement in business terminology and exam detail.`
+        },
+        {
+          label: "⭐ Consistent independent revision",
+          text: `Well done ${firstName} for keeping up with your independent revision on the Hub — this consistency will make a big difference in your N5 exam!`
+        },
+        {
+          label: "⭐ Improved scores recently",
+          text: `Fantastic progress ${firstName}! Your recent marks show clear improvement — keep practising little and often.`
+        }
+      ],
+      nextsteps: [
+        {
+          label: "🎯 Focus on weakest topic (auto-detected)",
+          text: `Next step for you, ${firstName}: please practise 5 questions on ${weakArea} and review the Lesson Notes before our next class.`
+        },
+        {
+          label: "🎯 Develop points for 2–3 mark SQA questions",
+          text: `Next step, ${firstName}: for 2- and 3-mark Describe or Explain questions, write one separate developed point per mark using link phrases like "this means that…" or "therefore…".`
+        },
+        {
+          label: "🎯 Use Grade Booster & MCQ Quizzer",
+          text: `Next step, ${firstName}: spend 10 minutes on the Grade Booster (Banned Words & Command Rules) and complete a 10-question MCQ Quizzer set before next lesson.`
+        },
+        {
+          label: "🎯 Try a timed 10-Mark Sprint or Case Study",
+          text: `Next step, ${firstName}: try a 10-Mark Sprint or Case Study question to build confidence writing full-mark answers under exam timing.`
+        },
+        {
+          label: "🎯 N5 Assignment research next step",
+          text: `Next step, ${firstName}: check the N5 Assignment guide on the Hub and make sure your research methods clearly explain both the purpose and value of each source.`
+        }
+      ],
+      homework: [
+        {
+          label: "📅 Auto-detected missing Monthly Homework",
+          text: missingHw
+        },
+        {
+          label: "📅 Overdue homework reminder",
+          text: `Hi ${firstName}, your Monthly Business Management homework is currently overdue — please complete and submit it on the Hub before our next lesson.`
+        },
+        {
+          label: "📅 Incomplete homework — please finish",
+          text: `Hi ${firstName}, it looks like your Monthly Homework is only partly completed — please log back in and finish the remaining questions.`
+        },
+        {
+          label: "📅 Catch-up & offer of help",
+          text: `Hi ${firstName}, please catch up on your missing homework when you can, and come see me at lunchtime or after school if you need any help with it.`
+        }
+      ],
+      work: [
+        {
+          label: "📝 Add more business detail for full marks",
+          text: `Hi ${firstName}, you have the right core ideas in your recent answers, but please add more business detail and one clear point per mark so you don't drop easy SQA marks.`
+        },
+        {
+          label: "📝 Avoid banned vague words",
+          text: `Hi ${firstName}, watch out for vague phrases like "more money", "more sales", or "cheaper" — check the Grade Booster tab for stronger SQA phrasing.`
+        },
+        {
+          label: "📝 Check SQA command words carefully",
+          text: `Hi ${firstName}, double-check the SQA command word at the start of each question (Identify vs Describe vs Explain) before writing your answer.`
+        },
+        {
+          label: "📝 Use specific SQA business terminology",
+          text: `Hi ${firstName}, try to include specific Qualifications Scotland business terms from the Lessons & Flashcards tabs to lift your answers into the Grade A/B band.`
+        }
+      ],
+      reminder: [
+        {
+          label: "📌 Come to Supported Study / catch-up",
+          text: `Hi ${firstName}, please come along to Supported Study or see me before next lesson so we can go over your recent work together.`
+        },
+        {
+          label: "📌 Revise for upcoming N5 assessment",
+          text: `Reminder, ${firstName}: please revise using the Lessons, Flashcards and MCQ Quizzer ahead of our upcoming National 5 Business assessment.`
+        },
+        {
+          label: "📌 Catch up on missed classwork notes",
+          text: `Hi ${firstName}, please use the Lessons & Videos tab to catch up on any missed classwork notes before our next Business Management period.`
+        },
+        {
+          label: "📌 Dyslexia-Friendly reading tools tip",
+          text: `Tip for you, ${firstName}: remember you can use the Dyslexia Friendly tab (pastel tints, larger font, reading ruler & Read Aloud) whenever you revise on the Hub.`
+        }
+      ]
+    };
+
+    return bank[category] || bank.praise;
+  }
 
   function normalizeTeacherMessages(raw) {
     if (!raw) return [];
@@ -3733,28 +3845,50 @@
             ${(() => {
               const sentMsgs = getTeacherMessagesForPupil(inspectedPupil);
               const firstName = String(inspectedPupil.name || "Pupil").trim().split(/\s+/)[0];
+              if (state.teacherMsgForPupilId !== inspectedPupil.userId) {
+                state.teacherMsgForPupilId = inspectedPupil.userId;
+                state.teacherMsgDraft = "";
+                state.teacherMsgTemplateIdx = 0;
+                state.teacherMsgAutoFilled = true;
+              }
+              const activeMsgCat = TEACHER_MSG_CATEGORIES[state.teacherMsgCategory] ? state.teacherMsgCategory : "praise";
+              const msgTemplates = getTeacherCommentTemplates(inspectedPupil, activeMsgCat);
+              const activeTplIdx = Math.min(Math.max(0, Number(state.teacherMsgTemplateIdx) || 0), Math.max(0, msgTemplates.length - 1));
               const fmtShort = iso => {
                 try { return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
                 catch { return ""; }
               };
               return `
                 <div id="teacher-message-box-panel" class="no-print" style="margin:12px 0;padding:14px 16px;border-radius:12px;background:#faf5ff;border:1.5px solid #c4b5fd;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                     <strong style="font-size:14.5px;color:#3b0764;">💬 Send a Comment or Missing Homework Note to ${escapeHtml(inspectedPupil.name)}</strong>
                     <span style="font-size:12px;color:#6d28d9;font-weight:700;">Shows automatically on ${escapeHtml(firstName)}'s dashboard &amp; Homework tab</span>
                   </div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-                    <select id="teacher-msg-category" style="width:auto;min-width:190px;padding:6px 10px;font-size:13px;">
-                      <option value="homework" ${state.teacherMsgCategory === "homework" ? "selected" : ""}>📅 Missing Homework</option>
-                      <option value="work" ${state.teacherMsgCategory === "work" ? "selected" : ""}>📝 Work / Practice Feedback</option>
-                      <option value="praise" ${state.teacherMsgCategory === "praise" ? "selected" : ""}>⭐ Well Done / Praise</option>
-                      <option value="reminder" ${state.teacherMsgCategory === "reminder" ? "selected" : ""}>📌 Reminder / Next Step</option>
-                    </select>
-                    <button type="button" class="btn btn-outline btn-sm" data-quick-msg="homework" style="background:#fff;font-size:12px;">📅 Auto-fill Missing HW</button>
-                    <button type="button" class="btn btn-outline btn-sm" data-quick-msg="work" style="background:#fff;font-size:12px;">📝 Focus Area Tip</button>
-                    <button type="button" class="btn btn-outline btn-sm" data-quick-msg="praise" style="background:#fff;font-size:12px;">⭐ Praise Effort</button>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:8px;">
+                    <div>
+                      <label for="teacher-msg-category" style="display:block;font-size:11.5px;font-weight:800;color:#4c1d95;margin-bottom:3px;">1. COMMENT TYPE (AUTO-FILLS SENTENCE)</label>
+                      <select id="teacher-msg-category" style="width:100%;padding:7px 10px;font-size:13px;border-radius:8px;border:1.5px solid #c4b5fd;background:#fff;font-weight:600;">
+                        <option value="praise" ${activeMsgCat === "praise" ? "selected" : ""}>⭐ Praise / Well Done</option>
+                        <option value="nextsteps" ${activeMsgCat === "nextsteps" ? "selected" : ""}>🎯 Next Steps</option>
+                        <option value="homework" ${activeMsgCat === "homework" ? "selected" : ""}>📅 Missing Homework</option>
+                        <option value="work" ${activeMsgCat === "work" ? "selected" : ""}>📝 Work / Exam Feedback</option>
+                        <option value="reminder" ${activeMsgCat === "reminder" ? "selected" : ""}>📌 Reminder / Support</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="teacher-msg-template" style="display:block;font-size:11.5px;font-weight:800;color:#4c1d95;margin-bottom:3px;">2. PICK A READY-MADE SENTENCE</label>
+                      <select id="teacher-msg-template" style="width:100%;padding:7px 10px;font-size:13px;border-radius:8px;border:1.5px solid #c4b5fd;background:#fff;font-weight:600;">
+                        ${msgTemplates.map((tpl, idx) => `<option value="${idx}" ${idx === activeTplIdx ? "selected" : ""}>${escapeHtml(tpl.label)}</option>`).join("")}
+                      </select>
+                    </div>
                   </div>
-                  <textarea id="teacher-msg-input" rows="2" placeholder="Write a personal comment for ${escapeHtml(firstName)} regarding classwork, practice, or missing homework…" style="width:100%;padding:9px 11px;border-radius:8px;border:1.5px solid #c4b5fd;font-size:13.5px;background:#fff;margin-bottom:8px;">${escapeHtml(state.teacherMsgDraft || "")}</textarea>
+                  <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-insert-msg-template" style="background:#fff;font-size:12px;">✨ Fill Selected Sentence</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-append-msg-template" style="background:#fff;font-size:12px;">➕ Add Sentence to Comment</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-praise-and-nextstep" style="background:#f0fdf4;border-color:#86efac;color:#166534;font-size:12px;font-weight:700;">⭐+🎯 Praise &amp; Next Step</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-clear-msg-draft" style="background:#fff;font-size:12px;color:#64748b;">✕ Clear</button>
+                  </div>
+                  <textarea id="teacher-msg-input" rows="3" placeholder="Pick a Comment Type or Sentence above to auto-fill a personalised comment for ${escapeHtml(firstName)}, or type your own…" style="width:100%;padding:9px 11px;border-radius:8px;border:1.5px solid #c4b5fd;font-size:13.5px;background:#fff;margin-bottom:8px;">${escapeHtml(state.teacherMsgDraft || "")}</textarea>
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                     <button type="button" class="btn btn-primary btn-sm" id="btn-send-pupil-msg" data-send-pupil-id="${escapeHtml(inspectedPupil.userId)}">
                       📤 Send Comment to ${escapeHtml(firstName)}
@@ -8376,41 +8510,120 @@
       });
     });
 
+    const getInspectedPupilObj = () => (state.pupils || []).find(p => p.userId === state.selectedPupilInspect || p.name === state.selectedPupilInspect);
+
     document.getElementById("teacher-msg-category")?.addEventListener("change", e => {
-      state.teacherMsgCategory = e.target.value || "homework";
+      const cat = e.target.value || "praise";
+      state.teacherMsgCategory = cat;
+      state.teacherMsgTemplateIdx = 0;
+      const targetPupil = getInspectedPupilObj();
+      const templates = getTeacherCommentTemplates(targetPupil, cat);
+      const tplSel = document.getElementById("teacher-msg-template");
+      if (tplSel) {
+        tplSel.innerHTML = templates.map((tpl, idx) => `<option value="${idx}">${escapeHtml(tpl.label)}</option>`).join("");
+        tplSel.value = "0";
+      }
+      const box = document.getElementById("teacher-msg-input");
+      const firstText = templates[0]?.text || "";
+      if (firstText && (!String(state.teacherMsgDraft || "").trim() || state.teacherMsgAutoFilled !== false)) {
+        state.teacherMsgDraft = firstText;
+        state.teacherMsgAutoFilled = true;
+        if (box) {
+          box.value = firstText;
+          box.focus();
+        }
+      }
+    });
+
+    document.getElementById("teacher-msg-template")?.addEventListener("change", e => {
+      const idx = parseInt(e.target.value, 10) || 0;
+      state.teacherMsgTemplateIdx = idx;
+      const targetPupil = getInspectedPupilObj();
+      const cat = document.getElementById("teacher-msg-category")?.value || state.teacherMsgCategory || "praise";
+      const templates = getTeacherCommentTemplates(targetPupil, cat);
+      const text = templates[idx]?.text || "";
+      if (!text) return;
+      state.teacherMsgDraft = text;
+      state.teacherMsgAutoFilled = true;
+      const box = document.getElementById("teacher-msg-input");
+      if (box) {
+        box.value = text;
+        box.focus();
+      }
+    });
+
+    document.getElementById("btn-insert-msg-template")?.addEventListener("click", () => {
+      const targetPupil = getInspectedPupilObj();
+      const cat = document.getElementById("teacher-msg-category")?.value || state.teacherMsgCategory || "praise";
+      const idx = parseInt(document.getElementById("teacher-msg-template")?.value || "0", 10) || 0;
+      const templates = getTeacherCommentTemplates(targetPupil, cat);
+      const text = templates[idx]?.text || "";
+      if (!text) return;
+      state.teacherMsgCategory = cat;
+      state.teacherMsgTemplateIdx = idx;
+      state.teacherMsgDraft = text;
+      state.teacherMsgAutoFilled = true;
+      const box = document.getElementById("teacher-msg-input");
+      if (box) {
+        box.value = text;
+        box.focus();
+      }
+    });
+
+    document.getElementById("btn-append-msg-template")?.addEventListener("click", () => {
+      const targetPupil = getInspectedPupilObj();
+      const cat = document.getElementById("teacher-msg-category")?.value || state.teacherMsgCategory || "praise";
+      const idx = parseInt(document.getElementById("teacher-msg-template")?.value || "0", 10) || 0;
+      const templates = getTeacherCommentTemplates(targetPupil, cat);
+      const addition = templates[idx]?.text || "";
+      if (!addition) return;
+      const box = document.getElementById("teacher-msg-input");
+      const current = String(box ? box.value : state.teacherMsgDraft || "").trim();
+      const combined = current ? `${current}\n\n${addition}` : addition;
+      state.teacherMsgDraft = combined;
+      state.teacherMsgAutoFilled = false;
+      if (box) {
+        box.value = combined;
+        box.focus();
+      }
+    });
+
+    document.getElementById("btn-praise-and-nextstep")?.addEventListener("click", () => {
+      const targetPupil = getInspectedPupilObj();
+      const praiseText = getTeacherCommentTemplates(targetPupil, "praise")[0]?.text || "";
+      const nextStepText = getTeacherCommentTemplates(targetPupil, "nextsteps")[0]?.text || "";
+      const combined = [praiseText, nextStepText].filter(Boolean).join("\n\n");
+      state.teacherMsgCategory = "nextsteps";
+      state.teacherMsgDraft = combined;
+      state.teacherMsgAutoFilled = false;
+      const sel = document.getElementById("teacher-msg-category");
+      const tplSel = document.getElementById("teacher-msg-template");
+      const box = document.getElementById("teacher-msg-input");
+      if (sel) sel.value = "nextsteps";
+      if (tplSel) {
+        const templates = getTeacherCommentTemplates(targetPupil, "nextsteps");
+        tplSel.innerHTML = templates.map((tpl, idx) => `<option value="${idx}">${escapeHtml(tpl.label)}</option>`).join("");
+        tplSel.value = "0";
+      }
+      if (box) {
+        box.value = combined;
+        box.focus();
+      }
+    });
+
+    document.getElementById("btn-clear-msg-draft")?.addEventListener("click", () => {
+      state.teacherMsgDraft = "";
+      state.teacherMsgAutoFilled = true;
+      const box = document.getElementById("teacher-msg-input");
+      if (box) {
+        box.value = "";
+        box.focus();
+      }
     });
 
     document.getElementById("teacher-msg-input")?.addEventListener("input", e => {
       state.teacherMsgDraft = e.target.value;
-    });
-
-    document.querySelectorAll("[data-quick-msg]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const kind = btn.getAttribute("data-quick-msg") || "homework";
-        const targetPupil = (state.pupils || []).find(p => p.userId === state.selectedPupilInspect || p.name === state.selectedPupilInspect);
-        if (!targetPupil) return;
-        const firstName = String(targetPupil.name || "there").trim().split(/\s+/)[0];
-        let text = "";
-        if (kind === "homework") {
-          text = getMissingHomeworkSummaryForPupil(targetPupil);
-        } else if (kind === "work") {
-          const pAtt = (state.attempts || []).filter(a => doesRecordBelongToPupil(a, targetPupil));
-          const weakest = [...pAtt].sort((a, b) => (Number(a.percentage) || 0) - (Number(b.percentage) || 0))[0];
-          const area = weakest ? `${weakest.subtopic || weakest.topic} (${weakest.primaryCommand || "describe"} questions)` : "Command Word Drills";
-          text = `Hi ${firstName}, please complete 5 practice questions on ${area} before our next lesson and remember to develop your points with "this means that…" for full SQA marks.`;
-        } else {
-          text = `Well done ${firstName} — fantastic effort and strong progress on your recent Business Management revision! Keep it up.`;
-        }
-        state.teacherMsgCategory = kind;
-        state.teacherMsgDraft = text;
-        const sel = document.getElementById("teacher-msg-category");
-        const box = document.getElementById("teacher-msg-input");
-        if (sel) sel.value = kind;
-        if (box) {
-          box.value = text;
-          box.focus();
-        }
-      });
+      state.teacherMsgAutoFilled = !String(e.target.value || "").trim();
     });
 
     document.getElementById("btn-send-pupil-msg")?.addEventListener("click", async () => {
@@ -8420,15 +8633,16 @@
       const box = document.getElementById("teacher-msg-input");
       const sel = document.getElementById("teacher-msg-category");
       const text = String(box ? box.value : state.teacherMsgDraft || "").trim();
-      const cat = sel ? sel.value : (state.teacherMsgCategory || "homework");
+      const cat = sel ? sel.value : (state.teacherMsgCategory || "praise");
       if (!targetPupil || !text) {
-        alert("Please type a comment for the pupil before clicking Send.");
+        alert("Please pick a sentence from the dropdown or type a comment before clicking Send.");
         box?.focus();
         return;
       }
       if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
       await sendTeacherMessageToPupil(targetPupil, text, cat);
       state.teacherMsgDraft = "";
+      state.teacherMsgAutoFilled = true;
       state.teacherMsgSentToast = `✓ Sent & synced to ${targetPupil.name}!`;
       render();
       setTimeout(() => {
