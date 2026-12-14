@@ -2023,3 +2023,250 @@ textarea:focus {
   flex-wrap: wrap;
   animation: notifSlideDown 0.28s ease-out;
 }
+
+/* MOBILE-FIRST USER-FRIENDLY DASHBOARD TILES & STATS */
+.dash-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dash-stat-box {
+  background: var(--surface-alt);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-stat-num {
+  font-size: 19px;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.dash-stat-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dash-hub-section {
+  margin-top: 16px;
+}
+
+.dash-hub-heading {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0 0 8px 2px;
+}
+
+.dash-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  min-height: 76px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  touch-action: manipulation;
+}
+
+.dash-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.09);
+  border-color: var(--primary);
+}
+
+.dash-tile:active {
+  transform: scale(0.98);
+}
+
+.dash-tile-icon {
+  font-size: 20px;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.dash-tile-title {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.dash-tile-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.dash-tile.tile-quizzer {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-color: #7dd3fc;
+}
+.dash-tile.tile-quizzer .dash-tile-title { color: #0369a1; }
+
+.dash-tile.tile-booster {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #6ee7b7;
+}
+.dash-tile.tile-booster .dash-tile-title { color: #047857; }
+
+.dash-tile.tile-weakest {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #fcd34d;
+}
+.dash-tile.tile-weakest .dash-tile-title { color: #b45309; }
+
+.dash-tile.tile-primary {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  border-color: #c4b5fd;
+}
+.dash-tile.tile-primary .dash-tile-title { color: #5b21b6; }
+
+.dash-dyslexia-card {
+  margin-top: 14px;
+  padding: 15px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f0fdfa 0%, #fefce8 100%);
+  border: 2px solid #0d9488;
+  box-shadow: 0 4px 14px rgba(13, 148, 136, 0.10);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dash-dyslexia-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .top-bar {
+    flex-wrap: wrap !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  .top-bar .brand-row {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .top-bar .brand-row span:not(.brand-badge) {
+    display: none !important;
+  }
+
+  .top-bar .user-pill-row {
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .top-bar .user-pill-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .top-bar .user-pill-row > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .dash-stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dash-stat-box {
+    padding: 9px 11px;
+  }
+
+  .dash-stat-num {
+    font-size: 17px;
+  }
+
+  .dash-tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dash-tile {
+    padding: 12px 11px;
+    min-height: 78px;
+  }
+
+  .dash-tile-title {
+    font-size: 13.5px;
+  }
+
+  .dash-tile-sub {
+    font-size: 11px;
+  }
+
+  .dash-dyslexia-card {
+    padding: 13px 13px;
+  }
+
+  .dash-dyslexia-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .dash-dyslexia-actions .btn {
+    width: 100%;
+    justify-content: center;
+    padding: 9px 8px !important;
+    font-size: 12.5px !important;
+  }
+
+  .course-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    overflow-x: visible !important;
+    gap: 10px !important;
+  }
+
+  .course-grid > .course-card {
+    flex: none !important;
+    width: 100%;
+    padding: 13px !important;
+  }
+
+  .course-card .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 9px 10px;
+  }
+}
