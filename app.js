@@ -417,7 +417,8 @@
       notifiedTeacherMessageIds: [],
       notifPromptDismissed: false,
       weakQuizRecentIds: [],
-      quizzerStats: { completed: 0, bestPct: 0, bestStreak: 0 }
+      quizzerStats: { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "" },
+      dailyFlashcards: { date: "", count: 0 }
     };
   }
 
@@ -456,7 +457,8 @@
         notifiedTeacherMessageIds: Array.isArray(state.notifiedTeacherMessageIds) ? state.notifiedTeacherMessageIds.slice(-200) : [],
         notifPromptDismissed: Boolean(state.notifPromptDismissed),
         weakQuizRecentIds: Array.isArray(state.weakQuizRecentIds) ? state.weakQuizRecentIds.slice(-40) : [],
-        quizzerStats: state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0 }
+        quizzerStats: state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "" },
+        dailyFlashcards: state.dailyFlashcards || { date: "", count: 0 }
       }));
     } catch {}
   }
@@ -557,8 +559,13 @@
     quizzerDone: false,
     quizzerRecentIds: [],
     quizzerStats: (saved.quizzerStats && typeof saved.quizzerStats === "object")
-      ? saved.quizzerStats
-      : { completed: 0, bestPct: 0, bestStreak: 0 },
+      ? { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "", ...saved.quizzerStats }
+      : { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "" },
+    dailyFlashcards: (saved.dailyFlashcards && typeof saved.dailyFlashcards === "object")
+      ? saved.dailyFlashcards
+      : { date: "", count: 0 },
+    cloudPupilQuizzer: {},
+    parentsReportPupilId: null,
     speakingText: "",
  // 'dashboard' | 'drills' | 'lessons' | 'practice' | 'cases' | 'homework' | 'progress' | 'teacher'
 
@@ -1895,6 +1902,8 @@
       hwDrafts: getPupilHwDrafts(),
       readMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : [],
       streakData: state.streakData || { days: 1, lastDate: new Date().toISOString().slice(0, 10) },
+      quizzerStats: state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "" },
+      dailyFlashcards: state.dailyFlashcards || { date: "", count: 0 },
       updatedAt
     });
   }
@@ -2054,6 +2063,7 @@
             }
             if (db.pupilProgress && typeof db.pupilProgress === "object") {
               const readMap = {};
+              const quizzerMap = {};
               Object.values(db.pupilProgress).forEach(p => {
                 if (!p || typeof p !== "object") return;
                 const pKey = normalizeNameForCheck(p.userName || p.userId);
@@ -2061,8 +2071,19 @@
                 if (pKey && ids.length) {
                   readMap[pKey] = Array.from(new Set([...(readMap[pKey] || []), ...ids]));
                 }
+                if (pKey && p.quizzerStats && typeof p.quizzerStats === "object") {
+                  const prevQ = quizzerMap[pKey] || { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "" };
+                  quizzerMap[pKey] = {
+                    completed: Math.max(Number(prevQ.completed) || 0, Number(p.quizzerStats.completed) || 0),
+                    bestPct: Math.max(Number(prevQ.bestPct) || 0, Number(p.quizzerStats.bestPct) || 0),
+                    bestStreak: Math.max(Number(prevQ.bestStreak) || 0, Number(p.quizzerStats.bestStreak) || 0),
+                    totalAnswered: Math.max(Number(prevQ.totalAnswered) || 0, Number(p.quizzerStats.totalAnswered) || 0),
+                    lastDate: String(p.quizzerStats.lastDate || "") > String(prevQ.lastDate || "") ? String(p.quizzerStats.lastDate) : String(prevQ.lastDate || "")
+                  };
+                }
               });
               state.cloudPupilReadMsgs = readMap;
+              state.cloudPupilQuizzer = quizzerMap;
             }
             // Sync per-pupil flashcards, assignment checklist & daily streak between phone app & website
             if (state.user && state.user.role === "user" && !isExcludedPupil(state.user)) {
@@ -2079,6 +2100,21 @@
                 const mergedReadIds = Array.from(new Set([...(state.readTeacherMessageIds || []), ...cloudReadIds])).slice(-200);
                 const hadNewReadIds = mergedReadIds.length > cloudReadIds.length;
                 state.readTeacherMessageIds = mergedReadIds;
+                const cQuiz = (cloudProg.quizzerStats && typeof cloudProg.quizzerStats === "object") ? cloudProg.quizzerStats : {};
+                const lQuiz = (state.quizzerStats && typeof state.quizzerStats === "object") ? state.quizzerStats : {};
+                const mergedQuizzer = {
+                  completed: Math.max(Number(cQuiz.completed) || 0, Number(lQuiz.completed) || 0),
+                  bestPct: Math.max(Number(cQuiz.bestPct) || 0, Number(lQuiz.bestPct) || 0),
+                  bestStreak: Math.max(Number(cQuiz.bestStreak) || 0, Number(lQuiz.bestStreak) || 0),
+                  totalAnswered: Math.max(Number(cQuiz.totalAnswered) || 0, Number(lQuiz.totalAnswered) || 0),
+                  lastDate: String(lQuiz.lastDate || "") > String(cQuiz.lastDate || "") ? String(lQuiz.lastDate) : String(cQuiz.lastDate || "")
+                };
+                const hadNewQuizzer = mergedQuizzer.completed > (Number(cQuiz.completed) || 0) || mergedQuizzer.bestPct > (Number(cQuiz.bestPct) || 0);
+                state.quizzerStats = mergedQuizzer;
+                const todayIso = new Date().toISOString().slice(0, 10);
+                const cFc = (cloudProg.dailyFlashcards && cloudProg.dailyFlashcards.date === todayIso) ? (Number(cloudProg.dailyFlashcards.count) || 0) : 0;
+                const lFc = (state.dailyFlashcards && state.dailyFlashcards.date === todayIso) ? (Number(state.dailyFlashcards.count) || 0) : 0;
+                if (cFc || lFc) state.dailyFlashcards = { date: todayIso, count: Math.max(cFc, lFc) };
                 if (!hasSyncedCloudProgress) {
                   // First sync on this device: merge safely so a fresh phone/desktop never wipes the other device's progress
                   const mergedMastered = Array.from(new Set([
@@ -2114,6 +2150,7 @@
                   }
                   const hadLocalAdditions =
                     hadNewReadIds ||
+                    hadNewQuizzer ||
                     mergedMastered.length > (cloudProg.masteredTerms?.length || 0) ||
                     mergedRevise.length > (cloudProg.reviseTerms?.length || 0) ||
                     Object.keys(mergedChecklist).filter(k => mergedChecklist[k]).length > Object.keys(cloudProg.assignmentChecklist || {}).filter(k => cloudProg.assignmentChecklist[k]).length ||
@@ -2156,14 +2193,14 @@
                   if (cloudProg.streakData && cloudProg.streakData.lastDate) {
                     state.streakData = cloudProg.streakData;
                   }
-                  state.progressUpdatedAt = hadNewReadIds ? Math.max(Date.now(), cloudTs + 1) : cloudTs;
-                  if (hadNewReadIds) syncPupilProgressToCloud(true);
-                } else if (localTs > cloudTs || hadNewReadIds) {
+                  state.progressUpdatedAt = (hadNewReadIds || hadNewQuizzer) ? Math.max(Date.now(), cloudTs + 1) : cloudTs;
+                  if (hadNewReadIds || hadNewQuizzer) syncPupilProgressToCloud(true);
+                } else if (localTs > cloudTs || hadNewReadIds || hadNewQuizzer) {
                   syncPupilProgressToCloud(true);
                 }
               } else {
                 hasSyncedCloudProgress = true;
-                if (localTs > 0 || (state.masteredTerms || []).length || (state.reviseTerms || []).length || Object.values(state.assignmentChecklist || {}).some(Boolean) || Object.keys(getPupilHwDrafts()).length > 0) {
+                if (localTs > 0 || (state.masteredTerms || []).length || (state.reviseTerms || []).length || (Number(state.quizzerStats?.completed) || 0) > 0 || Object.values(state.assignmentChecklist || {}).some(Boolean) || Object.keys(getPupilHwDrafts()).length > 0) {
                   syncPupilProgressToCloud(true);
                 }
               }
@@ -2565,24 +2602,119 @@
     `;
   }
 
+  const LIVE_SQA_BANNED_RULES = [
+    { re: /\bmoney\b/i, word: "money", tip: "profit, sales revenue, cash flow, or capital" },
+    { re: /\bcheaper?\b/i, word: "cheap / cheaper", tip: "lower unit costs, reduced expenses, or competitive pricing" },
+    { re: /\b(better|good|nice)\b/i, word: "better / good", tip: "higher quality, increased efficiency, or stronger brand reputation" },
+    { re: /\b(faster|quicker)\b/i, word: "faster / quicker", tip: "reduced lead time, higher productivity, or quicker output" },
+    { re: /\beasier\b/i, word: "easier", tip: "more efficient, streamlined, or reduces human error" },
+    { re: /\b(lots of|a lot of|loads of|stuff|things)\b/i, word: "vague wording", tip: "specific Business Management terminology" },
+    { re: /\b(happy|unhappy)\b/i, word: "happy / unhappy", tip: "higher staff motivation, lower turnover, or customer satisfaction" }
+  ];
+
+  function detectSqaBannedWords(text) {
+    const val = String(text || "");
+    if (!val.trim()) return [];
+    const hits = [];
+    for (const rule of LIVE_SQA_BANNED_RULES) {
+      if (rule.re.test(val)) hits.push({ word: rule.word, tip: rule.tip });
+    }
+    return hits.slice(0, 3);
+  }
+
+  function getCommandScaffold(command, marks) {
+    const cmd = String(command || "").toLowerCase().trim();
+    const m = Math.max(2, Number(marks) || 2);
+    if (cmd.includes("compare")) {
+      return {
+        title: `Compare Scaffold (${m} marks — use "whereas" or "both")`,
+        chips: [
+          "Both organisations ... ",
+          "However, ... whereas ... ",
+          "A further difference is that ... whereas ... "
+        ]
+      };
+    }
+    if (cmd.includes("discuss")) {
+      return {
+        title: `Discuss Scaffold (${m} marks — give advantages & disadvantages)`,
+        chips: [
+          "An advantage is ... which means that ... ",
+          "However, a disadvantage is ... which could lead to ... ",
+          "Another impact on the business is ... "
+        ]
+      };
+    }
+    if (cmd.includes("justify")) {
+      return {
+        title: `Justify Scaffold (${m} marks — say WHY it is a good choice)`,
+        chips: [
+          "This is effective because ... which leads to ... ",
+          "As a result, the business benefits from ... ",
+          "This helps achieve the objective of ... "
+        ]
+      };
+    }
+    if (cmd.includes("explain")) {
+      return {
+        title: `Explain Scaffold (${m} marks — Point + Business Impact)`,
+        chips: [
+          "One point is ... which means that ... ",
+          "This leads to ... for the business. ",
+          "Another reason is ... resulting in ... "
+        ]
+      };
+    }
+    if (cmd.includes("distinguish")) {
+      return {
+        title: `Distinguish Scaffold (${m} marks — clear contrast)`,
+        chips: [
+          "Whereas ... does ..., the other ... ",
+          "A key difference is that ... while ... "
+        ]
+      };
+    }
+    return {
+      title: `Describe / Outline Scaffold (${m} marks — ${m} clear developed points)`,
+      chips: [
+        "1) One feature/point is ... ",
+        "2) In addition, ... ",
+        "3) This involves ... which means ... "
+      ]
+    };
+  }
+
   function renderAnswerToolsRow(opts = {}) {
     const locked = Boolean(opts.locked);
     const marks = Number(opts.marks) || 0;
     const cmd = String(opts.command || "").toLowerCase().trim();
     const isPureId = /^(identify|state|name|give)$/.test(cmd);
     const isCalc = cmd.includes("calculate");
+    const showScaffold = !locked && marks >= 2 && !isCalc;
     let markTip = "";
     if (!locked && marks >= 2 && !isCalc) {
       markTip = isPureId
         ? `🎯 ${marks} marks: give ${marks} separate points`
         : `🎯 ${marks} marks: give ${marks} separate points OR develop your points ("which means that… leading to…")`;
     }
+    const scaffold = showScaffold ? getCommandScaffold(cmd, marks) : null;
     return `
       <div class="answer-tools-row no-print">
-        ${!locked ? `<button type="button" class="btn-tool" data-dictate-answer="1" title="Dictate your answer using your microphone (UK English)">🎤 Dictate Answer</button>` : ""}
+        ${!locked ? `<button type="button" class="btn-tool" data-dictate-answer="1" title="Speak your answer using your microphone (UK English)">🎤 Speak Answer</button>` : ""}
         <button type="button" class="btn-tool" data-read-my-answer="1" title="Listen to your own written answer read aloud to check for sense and spelling">🔊 Read My Answer</button>
+        ${showScaffold ? `<button type="button" class="btn-tool" data-toggle-scaffold="1" aria-expanded="false" title="Open SQA sentence starters to help build a full-mark answer">🧱 Answer Scaffold</button>` : ""}
         ${markTip ? `<span style="font-size:12px;font-weight:700;color:#4338ca;background:#eef2ff;border:1px solid #c7d2fe;padding:4px 9px;border-radius:999px;">${escapeHtml(markTip)}</span>` : ""}
       </div>
+      ${showScaffold ? `
+        <div class="answer-scaffold-box no-print" data-scaffold-box="1" hidden>
+          <strong style="color:var(--primary);display:block;">🧱 ${escapeHtml(scaffold.title)}</strong>
+          <span style="font-size:11.5px;color:var(--text-muted);">Tap any starter below to insert it into your answer box:</span>
+          <div class="scaffold-chips-row">
+            ${scaffold.chips.map(ch => `<button type="button" class="scaffold-chip" data-insert-starter="${escapeHtml(ch)}">+ ${escapeHtml(ch.trim())}</button>`).join("")}
+          </div>
+        </div>
+      ` : ""}
+      ${!locked ? `<div class="live-banned-alert no-print" data-live-banned-alert="1" hidden></div>` : ""}
     `;
   }
 
@@ -3796,7 +3928,13 @@
     const selectedMonthQIds = new Set(selectedMonthQs.map(h => h.id));
     const selectedMonthTotalQ = selectedMonthQs.length;
 
-    // Enrich each pupil record with their exact practice, drills, homework, case study, and course-area metrics
+    // Enrich each pupil record with their exact practice, drills, homework, case study, Quizzer, and course-area metrics
+    const cutoff48h = Date.now() - (48 * 60 * 60 * 1000);
+    const parseRecTs = val => {
+      if (!val) return 0;
+      const t = Date.parse(val);
+      return Number.isFinite(t) ? t : 0;
+    };
     const enrichedPupils = filteredPupils.map(p => {
       const pAtt = state.attempts.filter(a => doesRecordBelongToPupil(a, p));
       const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, p));
@@ -3826,6 +3964,16 @@
       const weakSub = weakest ? (weakest.subtopic || weakest.topic) : (p.weakestSubtopic || "—");
       const weakCmd = weakest ? (weakest.primaryCommand || "describe") : (p.weakestCommand || "—");
       const lastAct = p.lastActiveAt || p.lastActivity || (pAtt[0]?.createdAt ? pAtt[0].createdAt : (pHw[0]?.submittedAt || "Not started"));
+      const qRec = (state.cloudPupilQuizzer || {})[normalizeNameForCheck(p.name || p.userId)] || null;
+      const quizzerDone = Number(qRec?.completed) || 0;
+      const quizzerBest = Number(qRec?.bestPct) || 0;
+      const latestTs = Math.max(
+        parseRecTs(p.lastActiveAt),
+        ...pAtt.slice(0, 5).map(a => parseRecTs(a.createdAt)),
+        ...pHw.slice(0, 5).map(h => parseRecTs(h.submittedAt)),
+        ...pCs.slice(0, 5).map(c => parseRecTs(c.createdAt))
+      );
+      const isRecent48h = latestTs >= cutoff48h;
       return {
         ...p,
         pAtt,
@@ -3833,6 +3981,9 @@
         pCs,
         drillsCount,
         practiceOnlyCount,
+        quizzerDone,
+        quizzerBest,
+        isRecent48h,
         monthHwDone,
         monthHwPct,
         monthHwStatus,
@@ -3855,10 +4006,43 @@
     const totalHwCount = enrichedPupils.reduce((s, p) => s + p.pHw.length, 0);
     const totalCsCount = enrichedPupils.reduce((s, p) => s + p.pCs.length, 0);
     const below50Count = enrichedPupils.filter(p => p.avg !== null && p.avg < 50).length;
-    const notStartedCount = enrichedPupils.filter(p => p.pAtt.length === 0 && p.pHw.length === 0 && p.pCs.length === 0 && !p.practiceAttempts).length;
+    const recent48hCount = enrichedPupils.filter(p => p.isRecent48h).length;
+    const notStartedCount = enrichedPupils.filter(p => p.pAtt.length === 0 && p.pHw.length === 0 && p.pCs.length === 0 && !p.quizzerDone && !p.practiceAttempts).length;
     const hwFullCount = enrichedPupils.filter(p => p.monthHwStatus === "full").length;
     const hwPartialCount = enrichedPupils.filter(p => p.monthHwStatus === "partial").length;
     const hwMissCount = enrichedPupils.filter(p => p.monthHwStatus === "missing").length;
+
+    // Whole-class weakest SQA course areas & command words
+    const topicBuckets = {};
+    const cmdBuckets = {};
+    allFilteredAttempts.forEach(a => {
+      const pct = Number(a.percentage) || 0;
+      if (a.topic) {
+        topicBuckets[a.topic] = topicBuckets[a.topic] || { sum: 0, count: 0 };
+        topicBuckets[a.topic].sum += pct;
+        topicBuckets[a.topic].count += 1;
+      }
+      const cmd = String(a.primaryCommand || "").trim().toLowerCase();
+      if (cmd) {
+        cmdBuckets[cmd] = cmdBuckets[cmd] || { sum: 0, count: 0 };
+        cmdBuckets[cmd].sum += pct;
+        cmdBuckets[cmd].count += 1;
+      }
+    });
+    const classWeakTopics = Object.entries(topicBuckets)
+      .map(([name, b]) => ({ name, avg: Math.round(b.sum / b.count), count: b.count }))
+      .sort((a, b) => a.avg - b.avg)
+      .slice(0, 2);
+    const classWeakCmds = Object.entries(cmdBuckets)
+      .map(([name, b]) => ({ name: name.charAt(0).toUpperCase() + name.slice(1), avg: Math.round(b.sum / b.count), count: b.count }))
+      .sort((a, b) => a.avg - b.avg)
+      .slice(0, 2);
+
+    const activeNoticeClassObj = state.teacherClassFilter !== "ALL"
+      ? visibleClasses.find(c => String(c.code || "").toUpperCase() === String(state.teacherClassFilter || "").toUpperCase())
+      : visibleClasses.find(c => String(c.noticeText || "").trim());
+    const currentNoticeText = String(activeNoticeClassObj?.noticeText || "").trim();
+    const currentNoticeDue = String(activeNoticeClassObj?.noticeDue || "").trim();
 
     const inspectedPupil = state.selectedPupilInspect && state.selectedPupilInspect !== "ALL"
       ? enrichedPupils.find(p => p.userId === state.selectedPupilInspect || p.name === state.selectedPupilInspect) ||
@@ -3870,7 +4054,8 @@
           const pCs = state.caseAttempts.filter(c => doesRecordBelongToPupil(c, rawP));
           const avg = pAtt.length ? Math.round(pAtt.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pAtt.length) : (rawP.practiceAverage ?? null);
           const hwAvg = pHw.length ? Math.round(pHw.reduce((x, y) => x + (Number(y.percentage) || 0), 0) / pHw.length) : (rawP.homeworkAverage ?? null);
-          return { ...rawP, pAtt, pHw, pCs, avg, hwAvg, caseBest: null, weakSub: rawP.weakestSubtopic || "—", weakCmd: rawP.weakestCommand || "—" };
+          const qRec = (state.cloudPupilQuizzer || {})[normalizeNameForCheck(rawP.name || rawP.userId)] || null;
+          return { ...rawP, pAtt, pHw, pCs, avg, hwAvg, caseBest: null, quizzerDone: Number(qRec?.completed) || 0, quizzerBest: Number(qRec?.bestPct) || 0, weakSub: rawP.weakestSubtopic || "—", weakCmd: rawP.weakestCommand || "—" };
         })()
       : null;
 
@@ -3880,7 +4065,8 @@
       if (statusFilter === "missing_hw") return p.monthHwStatus !== "full";
       if (statusFilter === "done_hw") return p.monthHwStatus === "full";
       if (statusFilter === "low_avg") return p.avg !== null && p.avg < 50;
-      if (statusFilter === "not_started") return p.pAtt.length === 0 && p.pHw.length === 0 && p.pCs.length === 0 && !p.practiceAttempts;
+      if (statusFilter === "recent_48h") return p.isRecent48h;
+      if (statusFilter === "not_started") return p.pAtt.length === 0 && p.pHw.length === 0 && p.pCs.length === 0 && !p.quizzerDone && !p.practiceAttempts;
       return true;
     });
     const inspectedFirst = inspectedPupil ? String(inspectedPupil.name || "").trim().split(/\s+/)[0] : "";
@@ -4123,6 +4309,7 @@
               <div class="pupil-inspector-nav no-print">
                 ${prevPupil ? `<button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(prevPupil.userId)}" style="background:#fff;" title="View previous pupil: ${escapeHtml(prevPupil.name)}">◀ ${escapeHtml(prevPupil.name)}</button>` : ""}
                 ${nextPupil ? `<button type="button" class="btn btn-outline btn-sm" data-inspect-pupil="${escapeHtml(nextPupil.userId)}" style="background:#fff;" title="View next pupil: ${escapeHtml(nextPupil.name)}">${escapeHtml(nextPupil.name)} ▶</button>` : ""}
+                <button type="button" class="btn btn-primary btn-sm" id="btn-open-parents-report" data-parents-report-pupil="${escapeHtml(inspectedPupil.userId)}" title="Open 1-page printable Parents' Night progress summary">📄 Parents&rsquo; Night Report</button>
                 <button type="button" class="btn btn-soft btn-sm" id="btn-print-pupil-record">🖨️ Print</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-close-pupil-inspect" style="background:#fff;">← Back to Class</button>
               </div>
@@ -4139,8 +4326,8 @@
                 <span class="inspector-stat-val">${inspectedPupil.pHw.length}/${totalHwQuestions}${inspectedPupil.hwAvg !== null ? ` · ${inspectedPupil.hwAvg}%` : ""}</span>
               </div>
               <div class="inspector-stat-tile">
-                <span class="inspector-stat-label">Case Studies</span>
-                <span class="inspector-stat-val">${inspectedPupil.caseBest === null ? "No attempts" : `Best ${inspectedPupil.caseBest}% (${inspectedPupil.pCs.length})`}</span>
+                <span class="inspector-stat-label">Cases &amp; MCQ Quizzer</span>
+                <span class="inspector-stat-val" style="font-size:0.95em;">${inspectedPupil.caseBest === null ? "0 cases" : `Case ${inspectedPupil.caseBest}%`} · ${inspectedPupil.quizzerDone ? `Quizzer ${inspectedPupil.quizzerDone} (${inspectedPupil.quizzerBest}%)` : "0 quizzer"}</span>
               </div>
               <div class="inspector-stat-tile">
                 <span class="inspector-stat-label">Priority Focus Area</span>
@@ -4398,18 +4585,45 @@
 
         ${teacherSubTab === "overview" ? `
           <div>
-            <!-- 1-CLICK QUICK STATUS FILTER PILLS + CHASE MISSING HW BUTTONS -->
+            <!-- PIN A CLASS NOTICE / HOMEWORK DEADLINE (COMPACT COLLAPSIBLE) -->
+            <details class="teacher-notice-bar no-print">
+              <summary>
+                <span>📌 Pin Class Notice / Homework Deadline ${currentNoticeText ? `<span style="font-weight:600;color:var(--text-secondary);">— Active: &ldquo;${escapeHtml(currentNoticeText.slice(0, 58))}${currentNoticeText.length > 58 ? "…" : ""}&rdquo;${currentNoticeDue ? ` (Due ${escapeHtml(currentNoticeDue)})` : ""}</span>` : `<span style="font-weight:500;color:var(--text-muted);">— Tap to post a banner to pupil dashboards</span>`}</span>
+                <span style="font-size:11.5px;color:var(--text-muted);">▼ Edit</span>
+              </summary>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px;">
+                <input type="text" id="teacher-notice-text" value="${escapeHtml(currentNoticeText)}" placeholder="e.g. March Homework due Friday 3pm — Prelim focus: Finance & Marketing" style="flex:2.2;min-width:220px;padding:7px 10px;font-size:13px;" />
+                <input type="date" id="teacher-notice-due" value="${escapeHtml(currentNoticeDue)}" title="Optional deadline date for pupil countdown" style="width:auto;padding:7px 9px;font-size:13px;" />
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-class-notice">📌 Pin to ${state.teacherClassFilter === "ALL" ? "All Classes" : escapeHtml(state.teacherClassFilter)}</button>
+                ${currentNoticeText ? `<button type="button" class="btn btn-outline btn-sm" id="btn-clear-class-notice" style="color:#dc2626;border-color:#fca5a5;">✕ Clear</button>` : ""}
+              </div>
+            </details>
+
+            <!-- WHOLE-CLASS WEAKEST TOPIC & COMMAND WORD ALERT -->
+            ${(classWeakTopics.length || classWeakCmds.length) ? `
+              <div class="teacher-focus-alert">
+                <strong style="color:#9a3412;">🎯 Class Re-Teach Focus:</strong>
+                <div class="teacher-focus-chips">
+                  ${classWeakTopics.map(t => `<span class="focus-chip" title="Class average across ${t.count} attempts">📚 ${escapeHtml(t.name)}: ${t.avg}%</span>`).join("")}
+                  ${classWeakCmds.map(c => `<span class="focus-chip cmd-chip" title="Class average across ${c.count} attempts">⚡ ${escapeHtml(c.name)}: ${c.avg}%</span>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            <!-- 1-CLICK QUICK STATUS FILTER PILLS + CHASE / PRAISE HW BUTTONS -->
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;" class="no-print">
               <div class="teacher-filter-pills" style="margin:0;">
                 <button type="button" class="teacher-filter-pill ${statusFilter === "all" ? "active" : ""}" data-teacher-status-filter="all">All (${enrichedPupils.length})</button>
                 <button type="button" class="teacher-filter-pill ${statusFilter === "missing_hw" ? "active" : ""}" data-teacher-status-filter="missing_hw">🔴 Missing ${escapeHtml(shortHwMonth)} HW (${hwMissCount + hwPartialCount})</button>
                 <button type="button" class="teacher-filter-pill ${statusFilter === "done_hw" ? "active" : ""}" data-teacher-status-filter="done_hw">✅ Done ${escapeHtml(shortHwMonth)} HW (${hwFullCount})</button>
+                <button type="button" class="teacher-filter-pill ${statusFilter === "recent_48h" ? "active" : ""}" data-teacher-status-filter="recent_48h">🆕 Last 48h (${recent48hCount})</button>
                 <button type="button" class="teacher-filter-pill ${statusFilter === "low_avg" ? "active" : ""}" data-teacher-status-filter="low_avg">⚠️ &lt;50% Avg (${below50Count})</button>
                 <button type="button" class="teacher-filter-pill ${statusFilter === "not_started" ? "active" : ""}" data-teacher-status-filter="not_started">⚪ Not Started (${notStartedCount})</button>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-outline btn-sm" id="btn-copy-missing-hw" style="font-size:12px;">📋 Copy Missing ${escapeHtml(shortHwMonth)}</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-copy-missing-hw" style="font-size:12px;">📋 Copy Missing</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-remind-missing-hw" style="border-color:#d97706;color:#b45309;font-weight:700;background:#fffbeb;font-size:12px;">💬 Remind Missing (${hwMissCount + hwPartialCount})</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-praise-completed-hw" style="border-color:#16a34a;color:#15803d;font-weight:700;background:#f0fdf4;font-size:12px;">🌟 Praise Done (${hwFullCount})</button>
               </div>
             </div>
 
@@ -4454,6 +4668,7 @@
                             <span class="sec-pill ${p.drillsCount ? "has-work" : ""}">⚡ Drills: ${p.drillsCount}</span>
                             <span class="sec-pill ${p.practiceOnlyCount ? "has-work" : ""}">📝 Practice: ${p.practiceOnlyCount}</span>
                             <span class="sec-pill ${p.pCs.length ? "has-cases" : ""}">🏢 Cases: ${p.pCs.length}</span>
+                            <span class="sec-pill ${p.quizzerDone ? "has-quizzer" : ""}">🎯 Quizzer: ${p.quizzerDone}${p.quizzerBest ? ` (${p.quizzerBest}%)` : ""}</span>
                             <span class="sec-pill ${p.topicsCoveredCount ? "has-areas" : ""}" title="${escapeHtml(areasTip)}">📚 ${p.topicsCoveredCount}/5 Areas</span>
                           </div>
                         </td>
@@ -4495,6 +4710,9 @@
                 </button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-remind-missing-hw" style="border-color:#d97706;color:#b45309;font-weight:700;background:#fffbeb;">
                   💬 Remind Missing Pupils
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-praise-completed-hw" style="border-color:#16a34a;color:#15803d;font-weight:700;background:#f0fdf4;">
+                  🌟 Praise Completed (${hwFullCount})
                 </button>
               </div>
             </div>
@@ -4549,8 +4767,8 @@
           <div class="side-card" style="background:#ffffff;border:1.5px solid var(--border-strong);">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
               <div>
-                <h3 style="margin:0;font-size:16.5px;">📋 Full Class Tracking Sheet (Import, Update &amp; Export)</h3>
-                <p style="margin:3px 0 0 0;font-size:12.5px;color:var(--text-muted);">Update targets, prelims, assignment marks &amp; notes right here (auto-saves), or import/export CSV anytime.</p>
+                <h3 style="margin:0;font-size:16.5px;">📋 Full Class Tracking Sheet (Cloud-Synced)</h3>
+                <p style="margin:3px 0 0 0;font-size:12.5px;color:var(--text-muted);">Update targets, prelims, assignment marks &amp; notes here — syncs automatically to Firebase across school PC, tablet, and phone.</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" class="no-print">
                 <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
@@ -4568,7 +4786,7 @@
                 <option value="All" ${state.trackingClassFilter === "All" ? "selected" : ""}>All My Classes</option>
                 ${visibleClasses.map(c => `<option value="${escapeHtml(c.name)}" ${state.trackingClassFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
               </select>
-              <span id="tracking-save-status" style="font-size:12.5px;color:var(--primary);font-weight:600;">✓ Auto-saved on this device</span>
+              <span id="tracking-save-status" style="font-size:12.5px;color:var(--primary);font-weight:600;">☁️ Cloud-synced across all your devices</span>
             </div>
 
             <div class="teacher-scroll-table">
@@ -4940,7 +5158,7 @@
     }
     if (activeDictateBtn) {
       activeDictateBtn.classList?.remove("dictating-active");
-      activeDictateBtn.textContent = "🎤 Dictate Answer";
+      activeDictateBtn.textContent = "🎤 Speak Answer";
       activeDictateBtn.setAttribute?.("aria-pressed", "false");
       activeDictateBtn = null;
     }
@@ -4950,7 +5168,7 @@
     if (!textareaEl || textareaEl.disabled) return;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      alert("Voice dictation works in Chrome, Safari, and Edge. If you are on a phone, you can also tap the microphone icon on your keyboard!");
+      alert("Voice dictation works in Chrome, Safari, and Edge. If you are on a phone or iPad, you can also tap the microphone icon on your keyboard!");
       return;
     }
     if (activeDictateBtn && activeDictateBtn === btn) {
@@ -4962,19 +5180,21 @@
       const rec = new SpeechRec();
       rec.lang = "en-GB";
       rec.interimResults = false;
-      rec.continuous = false;
+      rec.continuous = true;
       activeRecognition = rec;
       activeDictateBtn = btn;
       if (btn) {
         btn.classList?.add("dictating-active");
-        btn.textContent = "⏹ Listening… (Tap to Stop)";
+        btn.textContent = "🔴 Listening… Tap to Stop";
         btn.setAttribute?.("aria-pressed", "true");
       }
       rec.onresult = evt => {
-        const transcript = Array.from(evt.results || [])
-          .map(r => (r[0] && r[0].transcript) || "")
-          .join(" ")
-          .trim();
+        let transcript = "";
+        for (let i = evt.resultIndex || 0; i < (evt.results?.length || 0); i++) {
+          if (evt.results[i]?.isFinal && evt.results[i][0]?.transcript) {
+            transcript += (transcript ? " " : "") + evt.results[i][0].transcript.trim();
+          }
+        }
         if (transcript) {
           const cur = textareaEl.value || "";
           const sep = cur && !/[\s\n]$/.test(cur) ? " " : "";
@@ -4984,7 +5204,12 @@
           } catch {}
         }
       };
-      rec.onerror = () => { stopDictation(); };
+      rec.onerror = evt => {
+        stopDictation();
+        if (evt?.error === "not-allowed" || evt?.error === "service-not-allowed") {
+          alert("Please allow microphone access in your browser settings to speak your answer, or use the microphone button on your phone/tablet keyboard.");
+        }
+      };
       rec.onend = () => { stopDictation(); };
       rec.start();
     } catch {
@@ -5648,13 +5873,18 @@
     const totalQ = state.quizzerQuestions.length;
     if (!totalQ) return;
     const pct = Math.round((state.quizzerScore / totalQ) * 100);
-    const prev = state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0 };
+    const prev = state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0, totalAnswered: 0, lastDate: "" };
     state.quizzerStats = {
       completed: (Number(prev.completed) || 0) + 1,
       bestPct: Math.max(Number(prev.bestPct) || 0, pct),
-      bestStreak: Math.max(Number(prev.bestStreak) || 0, Number(state.quizzerBestStreak) || 0)
+      bestStreak: Math.max(Number(prev.bestStreak) || 0, Number(state.quizzerBestStreak) || 0),
+      totalAnswered: (Number(prev.totalAnswered) || 0) + totalQ,
+      lastDate: new Date().toISOString().slice(0, 10)
     };
+    touchDailyStreak();
+    state.progressUpdatedAt = Date.now();
     saveLocalState();
+    syncPupilProgressToCloud(true);
   }
 
   function startQuizzer(customQuestions = null) {
@@ -6652,11 +6882,219 @@
     `;
   }
 
+  function renderPupilClassNoticeBanner() {
+    if (!state.user || isTeacherUser(state.user)) return "";
+    const myCode = String(state.user.classCode || "").trim().toUpperCase();
+    const myName = String(state.user.className || "").trim().toUpperCase();
+    if (!myCode) return "";
+    const cls = (state.classes || []).find(c => {
+      const cc = String(c.code || "").trim().toUpperCase();
+      const cn = String(c.name || "").trim().toUpperCase();
+      return cc === myCode || (myName && cn === myName) || (cc && myCode.startsWith(cc));
+    });
+    const text = String(cls?.noticeText || "").trim();
+    if (!text) return "";
+    const dueStr = String(cls?.noticeDue || "").trim();
+    let dueBadge = "";
+    if (dueStr) {
+      const dueDate = new Date(dueStr + "T23:59:59");
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((dueDate.getTime() - todayStart.getTime()) / (24 * 60 * 60 * 1000));
+      let dueLabel = "";
+      let urgent = false;
+      if (diffDays < 0) { dueLabel = `⚠️ Due ${dueStr}`; urgent = true; }
+      else if (diffDays === 0) { dueLabel = "🔴 Due Today!"; urgent = true; }
+      else if (diffDays === 1) { dueLabel = "⏳ Due Tomorrow"; urgent = true; }
+      else { dueLabel = `⏳ ${diffDays} days left (${dueStr})`; }
+      dueBadge = `<span class="pupil-notice-due ${urgent ? "urgent" : ""}">${escapeHtml(dueLabel)}</span>`;
+    }
+    return `
+      <div class="pupil-notice-banner" role="region" aria-label="Pinned class notice from your teacher">
+        <div style="flex:1;min-width:200px;">
+          <strong style="display:block;font-size:13.5px;color:#92400e;margin-bottom:2px;">📌 Class Notice${cls?.noticeBy ? ` from ${escapeHtml(cls.noticeBy)}` : ""}</strong>
+          <div style="font-size:14px;font-weight:700;color:#78350f;line-height:1.4;">${escapeHtml(text)}</div>
+        </div>
+        ${dueBadge}
+      </div>
+    `;
+  }
+
+  function renderDailyMissionAndCountdownCard(analytics) {
+    if (!state.user || isTeacherUser(state.user)) return "";
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const quizDoneToday = String(state.quizzerStats?.lastDate || "") === todayIso;
+    const myAtt = getUserAttempts();
+    const myHw = getUserHwSubmissions();
+    const myCs = (state.caseAttempts || []).filter(c => doesRecordBelongToPupil(c, state.user));
+    const wroteToday = myAtt.some(a => getRecordDayKey(a.createdAt) === todayIso) ||
+      myHw.some(h => getRecordDayKey(h.submittedAt) === todayIso) ||
+      myCs.some(c => getRecordDayKey(c.createdAt) === todayIso);
+    const fcCountToday = (state.dailyFlashcards && state.dailyFlashcards.date === todayIso) ? (Number(state.dailyFlashcards.count) || 0) : 0;
+    const fcDoneToday = fcCountToday >= 3;
+    const doneCount = (quizDoneToday ? 1 : 0) + (wroteToday ? 1 : 0) + (fcDoneToday ? 1 : 0);
+
+    // Next SQA N5 Business Management Exam Window (May 2027, auto-rolls forward if passed)
+    const now = new Date();
+    let examYear = 2027;
+    let examDate = new Date("2027-05-05T09:00:00");
+    if (now > examDate) {
+      examYear = now.getFullYear() + 1;
+      examDate = new Date(`${examYear}-05-05T09:00:00`);
+    }
+    const daysToExam = Math.max(0, Math.ceil((examDate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));
+
+    return `
+      <div class="daily-mission-card no-print">
+        <div class="mission-header">
+          <div>
+            <strong style="font-size:14.5px;color:var(--text);">🚀 Today&rsquo;s 10-Minute Mission</strong>
+            <span style="font-size:12px;font-weight:700;color:${doneCount === 3 ? "#15803d" : "var(--text-secondary)"};margin-left:6px;">
+              ${doneCount === 3 ? "🏆 All 3 Complete! Brilliant effort!" : `${doneCount}/3 completed today`}
+            </span>
+          </div>
+          <span class="exam-countdown-pill" title="Estimated SQA National 5 Business Management exam window">
+            ⏳ SQA N5 Exam: ${daysToExam} days (May ${examYear})
+          </span>
+        </div>
+        <div class="mission-tasks-grid">
+          <button type="button" class="mission-task-btn ${quizDoneToday ? "done" : ""}" data-tab="quizzer">
+            <span class="mission-check">${quizDoneToday ? "✓" : "1"}</span>
+            <span>🎯 1 MCQ Quizzer Round<small style="display:block;font-weight:500;opacity:0.8;">${quizDoneToday ? "Done today!" : "Quick 10-question check"}</small></span>
+          </button>
+          <button type="button" class="mission-task-btn ${wroteToday ? "done" : ""}" data-mission-action="weakest">
+            <span class="mission-check">${wroteToday ? "✓" : "2"}</span>
+            <span>✍️ 1 Written SQA Answer<small style="display:block;font-weight:500;opacity:0.8;">${wroteToday ? "Done today!" : "Drill, Practice or HW"}</small></span>
+          </button>
+          <button type="button" class="mission-task-btn ${fcDoneToday ? "done" : ""}" data-tab="flashcards">
+            <span class="mission-check">${fcDoneToday ? "✓" : "3"}</span>
+            <span>🃏 Review 3 Flashcards<small style="display:block;font-weight:500;opacity:0.8;">${fcDoneToday ? "Done today!" : `${fcCountToday}/3 reviewed today`}</small></span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderParentsNightReportModal() {
+    if (!state.parentsReportPupilId) return "";
+    const pupil = (state.pupils || []).find(p => p.userId === state.parentsReportPupilId || p.name === state.parentsReportPupilId);
+    if (!pupil) return "";
+    const pAtt = (state.attempts || []).filter(a => doesRecordBelongToPupil(a, pupil));
+    const pHw = (state.homeworkSubmissions || []).filter(s => doesRecordBelongToPupil(s, pupil));
+    const pCs = (state.caseAttempts || []).filter(c => doesRecordBelongToPupil(c, pupil));
+    const avg = pAtt.length ? Math.round(pAtt.reduce((s, a) => s + (Number(a.percentage) || 0), 0) / pAtt.length) : (pupil.practiceAverage ?? null);
+    const totalHwQ = DATA.homework.length || 35;
+    const hwPctDone = Math.round((pHw.length / Math.max(1, totalHwQ)) * 100);
+    const hwEarned = pHw.reduce((x, y) => x + Math.max(0, Math.min(Number(y.marks) || 0, Number(y.marksAvailable) || 0)), 0);
+    const hwAvail = pHw.reduce((x, y) => x + (Number(y.marksAvailable) || 0), 0);
+    const hwAvg = hwAvail > 0 ? Math.round((hwEarned / hwAvail) * 100) : null;
+    const qRec = (state.cloudPupilQuizzer || {})[normalizeNameForCheck(pupil.name || pupil.userId)] || null;
+    const topicMap = {};
+    pAtt.forEach(a => {
+      if (!a.topic) return;
+      topicMap[a.topic] = topicMap[a.topic] || { sum: 0, count: 0 };
+      topicMap[a.topic].sum += (Number(a.percentage) || 0);
+      topicMap[a.topic].count += 1;
+    });
+    const topicStats = Object.entries(topicMap).map(([name, b]) => ({ name, avg: Math.round(b.sum / b.count), count: b.count }));
+    const strongest = [...topicStats].sort((a, b) => b.avg - a.avg)[0];
+    const weakest = [...topicStats].sort((a, b) => a.avg - b.avg)[0];
+    const trackKey = String(pupil.name || "").trim().toLowerCase();
+    const track = (state.trackingRecords || {})[trackKey] || {};
+    const teacherMsgs = getTeacherMessagesForPupil(pupil).slice(0, 4);
+    const todayStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+    return `
+      <div id="parents-report-modal" class="parents-report-backdrop" role="dialog" aria-modal="true" aria-label="Parents' Night Progress Summary">
+        <div class="parents-report-sheet">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid var(--primary);">
+            <div>
+              <p class="kicker" style="margin:0;">NATIONAL 5 BUSINESS MANAGEMENT · PROGRESS SUMMARY</p>
+              <h2 style="margin:3px 0 0 0;font-size:21px;">${escapeHtml(pupil.name)}</h2>
+              <p style="margin:3px 0 0 0;font-size:13px;color:#475569;">
+                Class: <strong>${escapeHtml(pupil.className || pupil.classCode)}</strong> · Date: <strong>${escapeHtml(todayStr)}</strong> · Teacher: <strong>${escapeHtml(state.user?.name || "Business Dept")}</strong>
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;" class="no-print">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-do-print-parents-report">🖨️ Print 1-Page Report</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-close-parents-report">✕ Close</button>
+            </div>
+          </div>
+
+          <div class="parents-report-grid">
+            <div class="parents-report-stat">
+              <strong>${pHw.length}/${totalHwQ} (${hwPctDone}%)</strong>
+              <span>📅 Homework Done${hwAvg !== null ? ` · ${hwAvg}% avg` : ""}</span>
+            </div>
+            <div class="parents-report-stat">
+              <strong>${avg !== null ? `${avg}%` : "—"}</strong>
+              <span>📝 Practice &amp; Drills (${pAtt.length} Qs)</span>
+            </div>
+            <div class="parents-report-stat">
+              <strong>${pCs.length}</strong>
+              <span>🏢 Case Studies Completed</span>
+            </div>
+            <div class="parents-report-stat">
+              <strong>${qRec?.completed ? `${qRec.bestPct || 0}%` : "—"}</strong>
+              <span>🎯 MCQ Quizzer (${Number(qRec?.completed) || 0} rounds)</span>
+            </div>
+          </div>
+
+          ${(track.target || track.working || track.prelim || track.assignment || track.effort) ? `
+            <div style="padding:11px 14px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;margin-bottom:12px;font-size:13px;display:flex;flex-wrap:wrap;gap:14px;">
+              ${track.target ? `<span>Target Grade: <strong>${escapeHtml(track.target)}</strong></span>` : ""}
+              ${track.working ? `<span>Working Grade: <strong>${escapeHtml(track.working)}</strong></span>` : ""}
+              ${track.prelim ? `<span>Prelim: <strong>${escapeHtml(track.prelim)}</strong></span>` : ""}
+              ${track.assignment ? `<span>Assignment: <strong>${escapeHtml(track.assignment)}/30</strong></span>` : ""}
+              ${track.effort ? `<span>Effort: <strong>${escapeHtml(track.effort)}</strong></span>` : ""}
+            </div>
+          ` : ""}
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:14px;">
+            <div style="padding:12px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;">
+              <strong style="display:block;font-size:13px;color:#166534;margin-bottom:3px;">✅ Strongest Course Area</strong>
+              <span style="font-size:13.5px;">${strongest ? `${escapeHtml(strongest.name)} (${strongest.avg}% across ${strongest.count} Qs)` : "More practice attempts needed to identify."}</span>
+            </div>
+            <div style="padding:12px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;">
+              <strong style="display:block;font-size:13px;color:#9a3412;margin-bottom:3px;">🎯 Next Step / Revision Priority</strong>
+              <span style="font-size:13.5px;">${weakest ? `${escapeHtml(weakest.name)} (${weakest.avg}%) — focus on developing full SQA points.` : "Keep completing monthly homework and MCQ Quizzer rounds."}</span>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <strong style="display:block;font-size:13.5px;margin-bottom:6px;">📅 Monthly Homework Breakdown</strong>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${(DATA.homeworkMonths || []).map(m => {
+                const mQs = DATA.homework.filter(h => h.month === m);
+                const mIds = new Set(mQs.map(h => h.id));
+                const done = pHw.filter(s => s.month === m || mIds.has(s.questionId)).length;
+                const cls = done === 0 ? "hw-cell-miss" : (done >= mQs.length ? "hw-cell-full" : "hw-cell-part");
+                return `<span class="hw-cell-badge ${cls}">${escapeHtml(m.replace(/\s*20\d{2}/, ""))}: ${done}/${mQs.length}</span>`;
+              }).join("")}
+            </div>
+          </div>
+
+          ${(track.notes || teacherMsgs.length) ? `
+            <div style="padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;">
+              <strong style="display:block;font-size:13.5px;margin-bottom:5px;">💬 Teacher Notes &amp; Feedback</strong>
+              ${track.notes ? `<p style="margin:0 0 6px 0;font-size:13px;"><strong>Tracking Note:</strong> ${escapeHtml(track.notes)}</p>` : ""}
+              ${teacherMsgs.map(m => `
+                <div style="font-size:12.5px;padding:5px 0;border-top:1px solid #e2e8f0;">
+                  <strong>${escapeHtml(m.from || "Teacher")}:</strong> ${escapeHtml(m.text)}
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+      </div>
+    `;
+  }
+
   function renderClassLeaderboardCard() {
     const myClass = String(state.user?.classCode || "").toUpperCase();
     if (!myClass || myClass === "TEACHER") return "";
     const classmates = (state.pupils || []).filter(p => String(p.classCode || "").toUpperCase() === myClass);
-    const ranked = classmates.map(p => {
+    const enrichedClass = classmates.map(p => {
       const pAtt = (state.attempts || []).filter(a => doesRecordBelongToPupil(a, p));
       const bestByQ = new Map();
       pAtt.forEach(a => {
@@ -6669,17 +7107,62 @@
       bestByQ.forEach(pct => {
         xp += 10 + (pct === 100 ? 15 : 0);
       });
+      // Improvement delta: compare latest 3 attempts vs earlier attempts
+      let improveDelta = 0;
+      if (pAtt.length >= 4) {
+        const sorted = [...pAtt].sort((a, b) => Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
+        const recent = sorted.slice(-3);
+        const earlier = sorted.slice(0, -3);
+        const rAvg = recent.reduce((s, a) => s + (Number(a.percentage) || 0), 0) / recent.length;
+        const eAvg = earlier.reduce((s, a) => s + (Number(a.percentage) || 0), 0) / earlier.length;
+        improveDelta = Math.round(rAvg - eAvg);
+      }
       const parts = String(p.name || "Pupil").trim().split(/\s+/);
       const shortName = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
-      return { userId: p.userId, shortName, xp, isMe: p.userId === state.user?.userId || p.name?.toLowerCase() === state.user?.name?.toLowerCase() };
-    }).sort((a, b) => b.xp - a.xp).slice(0, 5);
+      return {
+        userId: p.userId,
+        shortName,
+        xp,
+        improveDelta,
+        isMe: p.userId === state.user?.userId || p.name?.toLowerCase() === state.user?.name?.toLowerCase()
+      };
+    });
+    const ranked = [...enrichedClass].sort((a, b) => b.xp - a.xp).slice(0, 5);
     if (!ranked.length) return "";
+    const mostImproved = [...enrichedClass].filter(c => c.improveDelta >= 5).sort((a, b) => b.improveDelta - a.improveDelta)[0];
+
+    // Effort badges for logged-in pupil
+    const myAtt = getUserAttempts();
+    const myHw = getUserHwSubmissions();
+    const streakDays = Number(state.streakData?.days) || 1;
+    const topicsDone = new Set(myAtt.map(a => a.topic).filter(Boolean)).size;
+    const anyFullHwMonth = (DATA.homeworkMonths || []).some(m => {
+      const mQs = DATA.homework.filter(h => h.month === m);
+      if (!mQs.length) return false;
+      const mIds = new Set(mQs.map(h => h.id));
+      return myHw.filter(s => s.month === m || mIds.has(s.questionId)).length >= mQs.length;
+    });
+    const myRecord = enrichedClass.find(c => c.isMe);
+    const badges = [
+      { label: streakDays >= 7 ? "🔥 7-Day Streak" : "🔥 3-Day Streak", earned: streakDays >= 3 },
+      { label: "📅 Homework Hero", earned: anyFullHwMonth },
+      { label: "🎯 Quizzer Ace (80%+)", earned: (Number(state.quizzerStats?.bestPct) || 0) >= 80 },
+      { label: topicsDone >= 5 ? "👑 All 5 Areas" : "📚 3+ Course Areas", earned: topicsDone >= 3 },
+      { label: "📈 Rising Star", earned: Boolean(myRecord && myRecord.improveDelta >= 5) }
+    ];
+
     return `
       <div style="margin-top:14px;padding:14px 16px;border-radius:12px;background:#faf5ff;border:1.5px solid #c4b5fd;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
           <strong style="font-size:14.5px;color:#2e1065;">🏆 Class ${escapeHtml(state.user?.className || myClass)} XP Leaderboard</strong>
-          <span class="badge badge-primary">🔥 ${state.streakData?.days || 1}-day streak</span>
+          <span class="badge badge-primary">🔥 ${streakDays}-day streak</span>
         </div>
+        ${mostImproved ? `
+          <div class="most-improved-banner">
+            <span><strong>📈 Most Improved in ${escapeHtml(state.user?.className || myClass)}:</strong> ${escapeHtml(mostImproved.shortName)} ${mostImproved.isMe ? "(You!)" : ""}</span>
+            <span style="font-weight:800;">+${mostImproved.improveDelta}% recent jump!</span>
+          </div>
+        ` : ""}
         <div style="display:flex;flex-direction:column;gap:5px;">
           ${ranked.map((r, i) => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;background:${r.isMe ? "#ede9fe" : "#fff"};border:1px solid ${r.isMe ? "#7c3aed" : "#e2e8f0"};font-size:13px;">
@@ -6687,6 +7170,10 @@
               <span style="font-weight:700;color:#6d28d9;">${r.xp} XP</span>
             </div>
           `).join("")}
+        </div>
+        <div class="effort-badges-row" aria-label="Your Effort Badges">
+          <span style="font-size:11.5px;font-weight:800;color:#4c1d95;align-self:center;">🏅 Your Badges:</span>
+          ${badges.map(b => `<span class="effort-badge ${b.earned ? "earned" : "locked"}" title="${b.earned ? "Unlocked!" : "Keep revising to unlock"}">${b.earned ? "✓ " : ""}${b.label}</span>`).join("")}
         </div>
       </div>
     `;
@@ -6881,8 +7368,10 @@
               </div>
             </div>
 
+            ${!isTeacher ? renderPupilClassNoticeBanner() : ""}
             ${!isTeacher ? renderPupilTeacherMessagesCard() : ""}
             ${!isTeacher ? renderPupilNotifOptInCard() : ""}
+            ${!isTeacher ? renderDailyMissionAndCountdownCard(analytics) : ""}
 
             ${(() => {
               const isDyslexiaOn = activeTint !== "none" || Boolean(state.hubDyslexiaFont) || state.hubSpacing !== "normal" || Boolean(state.hubReadingRuler);
@@ -7075,6 +7564,7 @@
           <button type="button" class="${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">🧩<span>Dyslexia</span></button>
         </nav>
       </div>
+      ${renderParentsNightReportModal()}
     `;
   }
 
@@ -7681,14 +8171,81 @@
       });
     });
 
-    const findRelatedTextarea = btn => {
-      const row = btn.closest?.(".answer-tools-row");
-      if (row?.nextElementSibling && String(row.nextElementSibling.tagName || "").toUpperCase() === "TEXTAREA") {
-        return row.nextElementSibling;
+    const findRelatedTextarea = el => {
+      const startNode = el.closest?.(".answer-tools-row") || el.closest?.(".answer-scaffold-box") || el.closest?.(".live-banned-alert") || el;
+      let sib = startNode?.nextElementSibling;
+      while (sib) {
+        if (String(sib.tagName || "").toUpperCase() === "TEXTAREA") return sib;
+        if (sib.classList?.contains("answer-tools-row")) break;
+        const inner = sib.querySelector?.("textarea");
+        if (inner) return inner;
+        sib = sib.nextElementSibling;
       }
-      const parent = row?.parentElement || btn.parentElement?.parentElement;
+      const parent = startNode?.parentElement;
       return parent?.querySelector?.("textarea") || null;
     };
+
+    const findRelatedSibling = (el, selector) => {
+      const row = el.closest?.(".answer-tools-row") || el;
+      let sib = row?.nextElementSibling;
+      while (sib) {
+        if (sib.matches?.(selector)) return sib;
+        if (String(sib.tagName || "").toUpperCase() === "TEXTAREA" || sib.classList?.contains("answer-tools-row")) break;
+        sib = sib.nextElementSibling;
+      }
+      return null;
+    };
+
+    const renderLiveBannedForBox = (ta, alertEl) => {
+      if (!ta || !alertEl) return;
+      const hits = detectSqaBannedWords(ta.value);
+      if (!hits.length) {
+        alertEl.hidden = true;
+        alertEl.innerHTML = "";
+        return;
+      }
+      alertEl.hidden = false;
+      alertEl.innerHTML = `<strong>⚠️ SQA Word Upgrade Tip:</strong> ${hits.map(h => `<span class="live-banned-chip">Avoid &ldquo;${escapeHtml(h.word)}&rdquo; → try ${escapeHtml(h.tip)}</span>`).join(" ")}`;
+    };
+
+    document.querySelectorAll("[data-live-banned-alert]").forEach(alertEl => {
+      const ta = findRelatedTextarea(alertEl);
+      if (!ta) return;
+      renderLiveBannedForBox(ta, alertEl);
+      ta.addEventListener("input", () => renderLiveBannedForBox(ta, alertEl));
+    });
+
+    document.querySelectorAll("[data-toggle-scaffold]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation?.();
+        const box = findRelatedSibling(btn, "[data-scaffold-box]");
+        if (!box) return;
+        const willShow = box.hidden;
+        box.hidden = !willShow;
+        btn.setAttribute("aria-expanded", String(willShow));
+      });
+    });
+
+    document.querySelectorAll("[data-insert-starter]").forEach(chip => {
+      chip.addEventListener("click", e => {
+        e.stopPropagation?.();
+        const phrase = chip.getAttribute("data-insert-starter") || "";
+        const ta = findRelatedTextarea(chip);
+        if (!ta || ta.disabled || !phrase) return;
+        const cur = ta.value || "";
+        const start = typeof ta.selectionStart === "number" ? ta.selectionStart : cur.length;
+        const end = typeof ta.selectionEnd === "number" ? ta.selectionEnd : cur.length;
+        const prefix = cur.slice(0, start);
+        const suffix = cur.slice(end);
+        const needSpace = prefix.length > 0 && !/[\s\n]$/.test(prefix);
+        const inserted = (needSpace ? "\n" : "") + phrase;
+        ta.value = prefix + inserted + suffix;
+        const newPos = prefix.length + inserted.length;
+        ta.focus();
+        try { ta.setSelectionRange(newPos, newPos); } catch {}
+        try { ta.dispatchEvent(new Event("input", { bubbles: true })); } catch {}
+      });
+    });
 
     document.querySelectorAll("[data-dictate-answer]").forEach(btn => {
       btn.addEventListener("click", e => {
@@ -9443,6 +10000,141 @@
       render();
     });
 
+    document.getElementById("btn-praise-completed-hw")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btn-praise-completed-hw");
+      const monthSel = document.getElementById("hw-matrix-copy-month");
+      const selectedMonth = monthSel?.value || state.hwMatrixMonth || DATA.homeworkMonths[0] || "";
+      state.hwMatrixMonth = selectedMonth;
+
+      const visibleClasses = getVisibleClassesForTeacher();
+      const visibleClassCodes = new Set(visibleClasses.map(c => String(c.code || "").toUpperCase()));
+      const isOwnerTeacher = Boolean(
+        state.user?.owner ||
+        state.user?.role === "admin" ||
+        (state.user?.name || "").toLowerCase().includes("straub")
+      );
+      const scoped = isOwnerTeacher || (state.user?.assignedClasses || []).includes("ALL")
+        ? state.pupils
+        : state.pupils.filter(p => visibleClassCodes.has(String(p.classCode || "").toUpperCase()));
+      const searchQ = (state.teacherSearchQuery || "").trim().toLowerCase();
+      const targetPupils = scoped.filter(p => {
+        if (state.teacherClassFilter !== "ALL") {
+          const f = String(state.teacherClassFilter || "").toUpperCase();
+          const pc = String(p.classCode || "").toUpperCase();
+          const pn = String(p.className || "").toUpperCase();
+          if (!(pc === f || pn === f || pc.startsWith(f) || f.startsWith(pc) || pn.includes(f))) return false;
+        }
+        return !searchQ || p.name?.toLowerCase().includes(searchQ) || p.classCode?.toLowerCase().includes(searchQ);
+      });
+
+      const monthQs = DATA.homework.filter(h => h.month === selectedMonth);
+      const monthTotalQ = monthQs.length;
+      const monthQIds = new Set(monthQs.map(h => h.id));
+      const completedPupils = targetPupils.filter(p => {
+        const pHw = state.homeworkSubmissions.filter(s => doesRecordBelongToPupil(s, p));
+        const done = new Set(pHw.filter(s => s.month === selectedMonth || monthQIds.has(s.questionId)).map(s => s.questionId)).size;
+        return monthTotalQ > 0 && done >= monthTotalQ;
+      });
+
+      if (!completedPupils.length) {
+        alert(`No pupils in this view have completed 100% of ${selectedMonth} Homework yet.`);
+        return;
+      }
+
+      const defaultPraise = `Well done! You completed all of your ${selectedMonth} Homework — brilliant effort keeping on top of your National 5 Business revision! 🌟`;
+      const customMsg = prompt(
+        `Send a Praise comment to ${completedPupils.length} ${completedPupils.length === 1 ? "pupil" : "pupils"} who completed ${selectedMonth} Homework?\n\nEdit your message below (or click Cancel):`,
+        defaultPraise
+      );
+      if (!customMsg || !customMsg.trim()) return;
+      if (btn) { btn.disabled = true; btn.textContent = `Praising ${completedPupils.length}…`; }
+      await Promise.all(completedPupils.map(p => sendTeacherMessageToPupil(p, customMsg.trim(), "praise")));
+      showCloudSyncToast(`🌟 Sent praise to ${completedPupils.length} pupils!`);
+      render();
+    });
+
+    document.getElementById("btn-save-class-notice")?.addEventListener("click", async () => {
+      const txt = String(document.getElementById("teacher-notice-text")?.value || "").trim();
+      const due = String(document.getElementById("teacher-notice-due")?.value || "").trim();
+      if (!txt) {
+        alert("Please type a short notice or homework deadline before pinning.");
+        return;
+      }
+      const visibleClasses = getVisibleClassesForTeacher();
+      const targets = state.teacherClassFilter === "ALL"
+        ? visibleClasses
+        : visibleClasses.filter(c => String(c.code || "").toUpperCase() === String(state.teacherClassFilter || "").toUpperCase());
+      const now = Date.now();
+      const by = getCurrentTeacherDisplayName();
+      await Promise.all(targets.map(c => {
+        c.noticeText = txt;
+        c.noticeDue = due;
+        c.noticeBy = by;
+        c.noticeUpdatedAt = now;
+        return cloudPut("classes/" + safeFirebaseKey(c.code), c);
+      }));
+      saveLocalState();
+      showCloudSyncToast(`📌 Pinned notice to ${targets.length} ${targets.length === 1 ? "class" : "classes"}`);
+      render();
+    });
+
+    document.getElementById("btn-clear-class-notice")?.addEventListener("click", async () => {
+      const visibleClasses = getVisibleClassesForTeacher();
+      const targets = state.teacherClassFilter === "ALL"
+        ? visibleClasses
+        : visibleClasses.filter(c => String(c.code || "").toUpperCase() === String(state.teacherClassFilter || "").toUpperCase());
+      await Promise.all(targets.map(c => {
+        c.noticeText = "";
+        c.noticeDue = "";
+        c.noticeUpdatedAt = Date.now();
+        return cloudPut("classes/" + safeFirebaseKey(c.code), c);
+      }));
+      saveLocalState();
+      showCloudSyncToast("✓ Class notice cleared");
+      render();
+    });
+
+    document.getElementById("btn-open-parents-report")?.addEventListener("click", e => {
+      const uid = e.currentTarget?.getAttribute?.("data-parents-report-pupil") || state.selectedPupilInspect;
+      if (!uid) return;
+      state.parentsReportPupilId = uid;
+      render();
+    });
+
+    document.getElementById("btn-close-parents-report")?.addEventListener("click", () => {
+      state.parentsReportPupilId = null;
+      document.body.classList.remove("printing-parents-report");
+      render();
+    });
+
+    document.getElementById("parents-report-modal")?.addEventListener("click", e => {
+      if (e.target && e.target.id === "parents-report-modal") {
+        state.parentsReportPupilId = null;
+        document.body.classList.remove("printing-parents-report");
+        render();
+      }
+    });
+
+    document.getElementById("btn-do-print-parents-report")?.addEventListener("click", () => {
+      document.body.classList.add("printing-parents-report");
+      const cleanup = () => {
+        document.body.classList.remove("printing-parents-report");
+        window.removeEventListener("afterprint", cleanup);
+      };
+      window.addEventListener("afterprint", cleanup);
+      try { window.print(); } catch {}
+      setTimeout(cleanup, 2500);
+    });
+
+    document.querySelectorAll("[data-mission-action]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const act = btn.getAttribute("data-mission-action");
+        if (act === "weakest") {
+          startWeakestQuiz();
+        }
+      });
+    });
+
     document.querySelectorAll("[data-copy-class-link]").forEach(btn => {
       btn.addEventListener("click", () => {
         const clsCode = btn.getAttribute("data-copy-class-link") || "";
@@ -9568,6 +10260,12 @@
       render();
     });
 
+    const bumpDailyFlashcardCount = () => {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const prev = state.dailyFlashcards && state.dailyFlashcards.date === todayIso ? (Number(state.dailyFlashcards.count) || 0) : 0;
+      state.dailyFlashcards = { date: todayIso, count: prev + 1 };
+    };
+
     document.getElementById("btn-fc-gotit")?.addEventListener("click", () => {
       const all = getAllFlashcards().filter(c => state.flashcardTopic === "All" || c.topic === state.flashcardTopic);
       const card = all[state.flashcardIndex];
@@ -9575,6 +10273,7 @@
         state.masteredTerms = Array.from(new Set([...(state.masteredTerms || []), card.term]));
         state.reviseTerms = (state.reviseTerms || []).filter(t => t !== card.term);
         touchDailyStreak();
+        bumpDailyFlashcardCount();
         state.progressUpdatedAt = Date.now();
         state.flashcardIndex = (state.flashcardIndex + 1) % Math.max(1, all.length);
         state.flashcardFlipped = false;
@@ -9591,6 +10290,7 @@
         state.reviseTerms = Array.from(new Set([...(state.reviseTerms || []), card.term]));
         state.masteredTerms = (state.masteredTerms || []).filter(t => t !== card.term);
         touchDailyStreak();
+        bumpDailyFlashcardCount();
         state.progressUpdatedAt = Date.now();
         state.flashcardIndex = (state.flashcardIndex + 1) % Math.max(1, all.length);
         state.flashcardFlipped = false;

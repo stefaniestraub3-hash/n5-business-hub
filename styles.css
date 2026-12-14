@@ -2507,3 +2507,403 @@ textarea:focus {
     max-height: 58vh;
   }
 }
+
+/* =========================================================
+   ALL-10 UPGRADES: TEACHER INSIGHTS, NOTICES, SCAFFOLD,
+   LIVE BANNED WORDS, 10-MIN MISSION, BADGES & PARENTS REPORT
+   ========================================================= */
+.teacher-focus-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff7ed 0%, #fef2f2 100%);
+  border: 1.5px solid #fdba74;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.teacher-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.focus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ffffff;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}
+
+.focus-chip.cmd-chip {
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.teacher-notice-bar {
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.teacher-notice-bar summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  list-style: none;
+}
+
+.teacher-notice-bar summary::-webkit-details-marker {
+  display: none;
+}
+
+.pupil-notice-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 15px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #fefce8 0%, #fffbeb 100%);
+  border: 1.5px solid #f59e0b;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.12);
+}
+
+.pupil-notice-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.pupil-notice-due.urgent {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #f87171;
+}
+
+.sec-pill.has-quizzer {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+/* LIVE BANNED WORD CHECKER */
+.live-banned-alert {
+  margin-top: 7px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #78350f;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.live-banned-alert[hidden] {
+  display: none !important;
+}
+
+.live-banned-chip {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  font-size: 12px;
+  font-weight: 700;
+  color: #92400e;
+}
+
+/* ANSWER SCAFFOLD HELPER */
+.answer-scaffold-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  font-size: 12.5px;
+}
+
+.answer-scaffold-box[hidden] {
+  display: none !important;
+}
+
+.scaffold-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.scaffold-chip {
+  border: 1.5px solid var(--primary);
+  background: #ffffff;
+  color: var(--primary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.scaffold-chip:hover {
+  background: var(--primary);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* TODAY'S 10-MINUTE MISSION + SQA EXAM COUNTDOWN */
+.daily-mission-card {
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f8fafc 0%, var(--primary-light, #f5f3ff) 100%);
+  border: 1.5px solid var(--border-strong, #cbd5e1);
+  margin-bottom: 14px;
+}
+
+.mission-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.exam-countdown-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mission-tasks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mission-task-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+
+.mission-task-btn:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.mission-task-btn.done {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.mission-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex: 0 0 22px;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+}
+
+.mission-task-btn.done .mission-check {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+/* EFFORT BADGES & MOST IMPROVED */
+.most-improved-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
+  border: 1px solid #6ee7b7;
+  margin-bottom: 9px;
+  font-size: 12.5px;
+  color: #065f46;
+}
+
+.effort-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+}
+
+.effort-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.effort-badge.earned {
+  background: #fef9c3;
+  border-color: #eab308;
+  color: #854d0e;
+}
+
+.effort-badge.locked {
+  opacity: 0.55;
+  font-weight: 600;
+}
+
+/* ENHANCED DICTATION PULSE */
+.btn-tool.dictating-active {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+  animation: dictatePulse 1.15s infinite;
+}
+
+@keyframes dictatePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+
+/* 1-PAGE PRINTABLE PARENTS' NIGHT REPORT MODAL */
+.parents-report-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.65);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 20px 14px;
+}
+
+.parents-report-sheet {
+  width: 100%;
+  max-width: 780px;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 14px;
+  padding: 24px 26px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+}
+
+.parents-report-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.parents-report-stat {
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+
+.parents-report-stat strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--primary);
+}
+
+.parents-report-stat span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+@media (max-width: 768px) {
+  .mission-tasks-grid {
+    grid-template-columns: 1fr;
+  }
+  .parents-report-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .parents-report-sheet {
+    padding: 16px;
+  }
+}
+
+@media print {
+  body.printing-parents-report .app-shell {
+    display: none !important;
+  }
+  body.printing-parents-report #parents-report-modal {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.printing-parents-report .parents-report-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    padding: 8px 0 !important;
+  }
+}
