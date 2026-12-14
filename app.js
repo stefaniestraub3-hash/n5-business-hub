@@ -404,6 +404,9 @@
       hubTextSize: "md",
       hubCreamMode: false,
       hubTint: "none",
+      hubCustomTint: "#dbeafe",
+      hubTintStrength: "medium",
+      hubTextInk: "charcoal",
       hubDyslexiaFont: false,
       hubSpacing: "normal",
       hubReadingRuler: false,
@@ -440,6 +443,9 @@
         hubTextSize: state.hubTextSize || "md",
         hubCreamMode: state.hubTint === "cream" || Boolean(state.hubCreamMode),
         hubTint: state.hubTint || (state.hubCreamMode ? "cream" : "none"),
+        hubCustomTint: state.hubCustomTint || "#dbeafe",
+        hubTintStrength: state.hubTintStrength || "medium",
+        hubTextInk: state.hubTextInk || "charcoal",
         hubDyslexiaFont: Boolean(state.hubDyslexiaFont),
         hubSpacing: state.hubSpacing || "normal",
         hubReadingRuler: Boolean(state.hubReadingRuler),
@@ -508,6 +514,9 @@
     hubTextSize: saved.hubTextSize || "md",
     hubCreamMode: Boolean(saved.hubCreamMode),
     hubTint: saved.hubTint || (saved.hubCreamMode ? "cream" : "none"),
+    hubCustomTint: saved.hubCustomTint || "#dbeafe",
+    hubTintStrength: saved.hubTintStrength || "medium",
+    hubTextInk: saved.hubTextInk || "charcoal",
     hubDyslexiaFont: Boolean(saved.hubDyslexiaFont),
     hubSpacing: saved.hubSpacing || "normal",
     hubReadingRuler: Boolean(saved.hubReadingRuler),
@@ -5855,16 +5864,63 @@
     }
   }
 
+  const DYSLEXIA_TINT_PRESETS = [
+    { key: "none", label: "Default White", swatch: "#ffffff", base: "#ffffff" },
+    { key: "cream", label: "Warm Cream", swatch: "#fdf6e3", base: "#f5dfa3" },
+    { key: "yellow", label: "Soft Yellow", swatch: "#fef9c3", base: "#fde047" },
+    { key: "peach", label: "Warm Peach", swatch: "#ffedd5", base: "#fdba74" },
+    { key: "pink", label: "Rose Pink", swatch: "#fce7f3", base: "#f9a8d4" },
+    { key: "lilac", label: "Soft Lilac", swatch: "#f3e8ff", base: "#d8b4fe" },
+    { key: "blue", label: "Soft Blue", swatch: "#dbeafe", base: "#93c5fd" },
+    { key: "aqua", label: "Calm Aqua", swatch: "#ccfbf1", base: "#5eead4" },
+    { key: "mint", label: "Mint Green", swatch: "#dcfce7", base: "#86efac" },
+    { key: "grey", label: "Soft Grey", swatch: "#e2e8f0", base: "#cbd5e1" }
+  ];
+
+  function blendHexWithWhite(hex, ratio) {
+    const clean = String(hex || "#ffffff").replace("#", "").trim();
+    const full = clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#ffffff";
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    const k = Math.max(0, Math.min(1, Number(ratio) || 0));
+    const mix = c => Math.round(255 + (c - 255) * k);
+    return "#" + [mix(r), mix(g), mix(b)].map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+
+  function getDyslexiaThemeVars() {
+    const activeTint = state.hubTint || (state.hubCreamMode ? "cream" : "none");
+    if (activeTint === "none") return null;
+    const preset = DYSLEXIA_TINT_PRESETS.find(p => p.key === activeTint);
+    const baseHex = activeTint === "custom" ? (state.hubCustomTint || "#dbeafe") : (preset ? preset.base : "#f5dfa3");
+    const strength = state.hubTintStrength || "medium";
+    const ratios = strength === "light"
+      ? { bg: 0.24, surface: 0.14, border: 0.44 }
+      : strength === "strong"
+        ? { bg: 0.66, surface: 0.44, border: 0.78 }
+        : { bg: 0.44, surface: 0.26, border: 0.62 };
+    const inkMap = { charcoal: "#1e293b", navy: "#0f2942", black: "#000000" };
+    const textHex = inkMap[state.hubTextInk] || "#1e293b";
+    return {
+      bg: blendHexWithWhite(baseHex, ratios.bg),
+      surface: blendHexWithWhite(baseHex, ratios.surface),
+      border: blendHexWithWhite(baseHex, ratios.border),
+      text: textHex
+    };
+  }
+
+  function syncDyslexiaBodyBg() {
+    if (typeof document === "undefined" || !document.body) return;
+    const vars = state.user ? getDyslexiaThemeVars() : null;
+    document.body.style.backgroundColor = vars ? vars.bg : "";
+  }
+
   function renderDyslexiaFriendlyTab() {
     const activeTint = state.hubTint || (state.hubCreamMode ? "cream" : "none");
-    const tints = [
-      { key: "none", label: "Default White", color: "#ffffff" },
-      { key: "cream", label: "Warm Cream", color: "#fdf6e3" },
-      { key: "blue", label: "Soft Blue", color: "#dbeafe" },
-      { key: "mint", label: "Mint Green", color: "#dcfce7" },
-      { key: "peach", label: "Warm Peach", color: "#ffedd5" },
-      { key: "yellow", label: "Soft Yellow", color: "#fef9c3" }
-    ];
+    const strength = state.hubTintStrength || "medium";
+    const ink = state.hubTextInk || "charcoal";
+    const customHex = state.hubCustomTint || "#dbeafe";
     const sampleReadText = "A private limited company has limited liability, which means shareholders can only lose the capital they invested in shares, protecting their personal assets.";
 
     return `
@@ -5872,9 +5928,9 @@
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
           <div>
             <p class="kicker">DYSLEXIA-FRIENDLY READING &amp; REVISION TOOLKIT</p>
-            <h2 style="margin:0 0 4px 0;">🧩 Dyslexia-Friendly Settings &amp; Study Support</h2>
+            <h2 style="margin:0 0 4px 0;">🧩 Dyslexia-Friendly Settings &amp; Colour Overlays</h2>
             <p style="margin:0;color:var(--text-secondary);font-size:14px;">
-              Every setting you choose here applies instantly across the <strong>entire hub</strong> (Lessons, Drills, Quizzer, Homework &amp; Case Studies) and stays saved on your device.
+              Choose your preferred screen colour, tint strength, text ink, font, and spacing. Every setting applies instantly across the <strong>entire hub</strong> and stays saved on your device.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -5888,17 +5944,42 @@
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
-          <!-- 1. Pastel Screen Overlays -->
+          <!-- 1. Pastel Screen Overlays & Custom Colour Picker -->
           <div class="side-card">
-            <strong style="font-size:15px;display:block;margin-bottom:4px;">🎨 1. Pastel Colour Overlay (Reduces Glare)</strong>
-            <p style="margin:0 0 8px 0;font-size:13px;color:var(--text-secondary);">Choose the soft background colour that feels calmest and easiest on your eyes:</p>
+            <strong style="font-size:15px;display:block;margin-bottom:4px;">🎨 1. Choose Your Screen Overlay Colour</strong>
+            <p style="margin:0 0 8px 0;font-size:13px;color:var(--text-secondary);">Tap any school-overlay colour below, or pick your own custom colour:</p>
             <div class="dyslexia-swatch-grid">
-              ${tints.map(t => `
+              ${DYSLEXIA_TINT_PRESETS.map(t => `
                 <button type="button" class="dyslexia-swatch-btn ${activeTint === t.key ? "active" : ""}" data-hub-tint="${t.key}">
-                  <span class="dyslexia-swatch-dot" style="background:${t.color};"></span>
+                  <span class="dyslexia-swatch-dot" style="background:${t.swatch};"></span>
                   <span>${escapeHtml(t.label)}</span>
                 </button>
               `).join("")}
+            </div>
+
+            <div class="custom-color-picker-row">
+              <label for="input-custom-tint" style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="color" id="input-custom-tint" class="custom-color-input" value="${escapeHtml(customHex)}" aria-label="Pick a custom dyslexia overlay colour" />
+                <span>🎨 Pick Your Own Custom Colour ${activeTint === "custom" ? "(Active ✓)" : ""}</span>
+              </label>
+            </div>
+
+            <div style="margin-top:12px;">
+              <strong style="font-size:13.5px;display:block;margin-bottom:6px;">🎚️ Tint Strength (How Soft or Strong the Colour Is)</strong>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <button type="button" class="btn ${strength === "light" ? "btn-primary" : "btn-outline"} btn-sm" data-tint-strength="light">Soft (Light)</button>
+                <button type="button" class="btn ${strength === "medium" ? "btn-primary" : "btn-outline"} btn-sm" data-tint-strength="medium">Medium</button>
+                <button type="button" class="btn ${strength === "strong" ? "btn-primary" : "btn-outline"} btn-sm" data-tint-strength="strong">Rich (Strong)</button>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <strong style="font-size:13.5px;display:block;margin-bottom:6px;">✒️ Text Ink Colour (Glare Control)</strong>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <button type="button" class="btn ${ink === "charcoal" ? "btn-primary" : "btn-outline"} btn-sm" data-text-ink="charcoal">Soft Charcoal</button>
+                <button type="button" class="btn ${ink === "navy" ? "btn-primary" : "btn-outline"} btn-sm" data-text-ink="navy">Dark Navy</button>
+                <button type="button" class="btn ${ink === "black" ? "btn-primary" : "btn-outline"} btn-sm" data-text-ink="black">Deep Black</button>
+              </div>
             </div>
           </div>
 
@@ -6537,10 +6618,14 @@
       : 0;
     const topicsPractisedCount = new Set(getUserAttempts().map(a => a.topic).filter(Boolean)).size;
     const activeTint = state.hubTint || (state.hubCreamMode ? "cream" : "none");
+    const dysVars = getDyslexiaThemeVars();
+    const shellStyle = dysVars
+      ? ` style="--dys-bg:${dysVars.bg};--dys-surface:${dysVars.surface};--dys-border:${dysVars.border};--dys-text:${dysVars.text};"`
+      : "";
     const shellClasses = [
       "app-shell",
       state.hubTextSize === "lg" ? "hub-text-lg" : state.hubTextSize === "xl" ? "hub-text-xl" : "",
-      activeTint === "cream" ? "hub-cream-mode" : activeTint !== "none" ? `hub-tint-${activeTint}` : "",
+      dysVars ? "hub-tinted" : "",
       state.hubDyslexiaFont ? "hub-dyslexia-font" : "",
       state.hubSpacing === "relaxed" ? "hub-spacing-relaxed" : state.hubSpacing === "wide" ? "hub-spacing-wide" : ""
     ].filter(Boolean).join(" ");
@@ -6548,7 +6633,7 @@
     const curSpeed = Number(state.readSpeed) || 0.96;
 
     return `
-      <div class="${shellClasses}">
+      <div class="${shellClasses}"${shellStyle}>
         <header class="top-bar">
           <div class="brand-row">
             <span class="brand-badge">N5 BUSINESS</span>
@@ -6598,8 +6683,20 @@
               <button type="button" class="a11y-pill ${state.hubTextSize === "xl" ? "active" : ""}" data-hub-size="xl" aria-pressed="${state.hubTextSize === "xl"}">A++</button>
             </div>
             <div class="a11y-group">
-              <span class="a11y-label">Overlay:</span>
-              <button type="button" class="a11y-pill ${activeTint === "cream" ? "active" : ""}" id="btn-hub-cream" aria-pressed="${activeTint === "cream"}">🎨 Cream Dyslexia Tint</button>
+              <span class="a11y-label">Tint Colour:</span>
+              ${[
+                ["none", "White", "#ffffff"],
+                ["cream", "Cream", "#fdf6e3"],
+                ["blue", "Blue", "#dbeafe"],
+                ["mint", "Mint", "#dcfce7"],
+                ["pink", "Pink", "#fce7f3"],
+                ["lilac", "Lilac", "#f3e8ff"],
+                ["yellow", "Yellow", "#fef9c3"]
+              ].map(([k, lbl, col]) => `
+                <button type="button" class="a11y-pill ${activeTint === k ? "active" : ""}" data-hub-tint="${k}" style="display:inline-flex;align-items:center;gap:4px;">
+                  <span style="width:10px;height:10px;border-radius:50%;background:${col};border:1px solid rgba(15,23,42,0.3);display:inline-block;"></span>${lbl}
+                </button>
+              `).join("")}
             </div>
             <div class="a11y-group">
               <span class="a11y-label">Read Aloud Speed:</span>
@@ -6608,7 +6705,7 @@
               <button type="button" class="a11y-pill ${Math.abs(curSpeed - 1.15) < 0.05 ? "active" : ""}" data-read-speed="1.15">1.15×</button>
             </div>
             <div class="a11y-group">
-              <button type="button" class="a11y-pill ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">🧩 Open Dyslexia Toolkit →</button>
+              <button type="button" class="a11y-pill ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">🧩 More Colours &amp; Tools →</button>
             </div>
           </div>
         ` : ""}
@@ -6703,6 +6800,8 @@
                 { key: "cream", label: "Cream", color: "#fdf6e3" },
                 { key: "blue", label: "Blue", color: "#dbeafe" },
                 { key: "mint", label: "Mint", color: "#dcfce7" },
+                { key: "pink", label: "Pink", color: "#fce7f3" },
+                { key: "lilac", label: "Lilac", color: "#f3e8ff" },
                 { key: "peach", label: "Peach", color: "#ffedd5" },
                 { key: "yellow", label: "Yellow", color: "#fef9c3" },
                 { key: "none", label: "White", color: "#ffffff" }
@@ -6713,20 +6812,24 @@
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
                       <strong style="font-size:15px;color:#115e59;">🧩 Dyslexia-Friendly Reading Support</strong>
                       <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:${isDyslexiaOn ? "#dcfce7" : "#ccfbf1"};color:${isDyslexiaOn ? "#166534" : "#0f766e"};">
-                        ${isDyslexiaOn ? "✓ Active" : "Overlays · Font · Ruler · Audio"}
+                        ${isDyslexiaOn ? "✓ Active" : "10+ Overlays · Custom Colour · Ruler · Audio"}
                       </span>
                     </div>
                     <p style="margin:0 0 8px 0;font-size:12.5px;color:#134e4a;line-height:1.4;">
-                      Pick a calm screen colour below or open the full toolkit for Dyslexia Font, Reading Ruler &amp; Read Aloud.
+                      Pick any screen colour below (or choose your own custom colour) — saved automatically for every lesson, quiz &amp; past paper.
                     </p>
                     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                      <span style="font-size:11px;font-weight:800;color:#0f766e;">Tint:</span>
+                      <span style="font-size:11px;font-weight:800;color:#0f766e;">Colour:</span>
                       ${quickTints.map(t => `
                         <button type="button" data-hub-tint="${t.key}" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;border:${activeTint === t.key ? "2px solid #0f766e" : "1px solid #99f6e4"};background:${activeTint === t.key ? "#ccfbf1" : "#ffffff"};font-size:11.5px;font-weight:700;color:#134e4a;cursor:pointer;">
                           <span style="width:11px;height:11px;border-radius:50%;background:${t.color};border:1px solid rgba(15,23,42,0.28);display:inline-block;"></span>
                           ${t.label}
                         </button>
                       `).join("")}
+                      <label for="input-dash-custom-tint" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:${activeTint === "custom" ? "2px solid #0f766e" : "1px dashed #0d9488"};background:${activeTint === "custom" ? "#ccfbf1" : "#ffffff"};font-size:11.5px;font-weight:700;color:#0f766e;cursor:pointer;" title="Pick any custom overlay colour">
+                        <input type="color" id="input-dash-custom-tint" value="${escapeHtml(state.hubCustomTint || "#dbeafe")}" style="width:16px;height:16px;padding:0;border:none;background:transparent;cursor:pointer;" aria-label="Pick custom dyslexia colour" />
+                        <span>🎨 Custom</span>
+                      </label>
                     </div>
                   </div>
                   <div class="dash-dyslexia-actions">
@@ -6890,6 +6993,7 @@
     if (!root) return;
     root.innerHTML = state.user ? renderMainHub() : renderLogin();
     syncReadingRuler();
+    syncDyslexiaBodyBg();
     bindEvents();
   }
 
@@ -7603,15 +7707,70 @@
       render();
     });
 
+    const applyLiveCustomTint = (hexVal, finalize) => {
+      if (!hexVal) return;
+      state.hubCustomTint = hexVal;
+      state.hubTint = "custom";
+      state.hubCreamMode = false;
+      saveLocalState();
+      if (finalize) {
+        render();
+      } else {
+        const vars = getDyslexiaThemeVars();
+        const shell = document.querySelector(".app-shell");
+        if (vars && shell) {
+          shell.classList.add("hub-tinted");
+          shell.style.setProperty("--dys-bg", vars.bg);
+          shell.style.setProperty("--dys-surface", vars.surface);
+          shell.style.setProperty("--dys-border", vars.border);
+          shell.style.setProperty("--dys-text", vars.text);
+        }
+        syncDyslexiaBodyBg();
+      }
+    };
+
+    ["input-custom-tint", "input-dash-custom-tint"].forEach(id => {
+      const el = document.getElementById(id);
+      el?.addEventListener("input", e => applyLiveCustomTint(e.target.value, false));
+      el?.addEventListener("change", e => applyLiveCustomTint(e.target.value, true));
+    });
+
+    document.querySelectorAll("[data-tint-strength]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.hubTintStrength = btn.getAttribute("data-tint-strength") || "medium";
+        if (state.hubTint === "none") {
+          state.hubTint = "cream";
+          state.hubCreamMode = true;
+        }
+        saveLocalState();
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-text-ink]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.hubTextInk = btn.getAttribute("data-text-ink") || "charcoal";
+        if (state.hubTint === "none") {
+          state.hubTint = "cream";
+          state.hubCreamMode = true;
+        }
+        saveLocalState();
+        render();
+      });
+    });
+
     document.getElementById("btn-dyslexia-reset")?.addEventListener("click", () => {
       state.hubTint = "none";
       state.hubCreamMode = false;
+      state.hubTintStrength = "medium";
+      state.hubTextInk = "charcoal";
       state.hubDyslexiaFont = false;
       state.hubSpacing = "normal";
       state.hubTextSize = "md";
       state.hubReadingRuler = false;
       state.readSpeed = 0.96;
       syncReadingRuler();
+      syncDyslexiaBodyBg();
       saveLocalState();
       render();
     });

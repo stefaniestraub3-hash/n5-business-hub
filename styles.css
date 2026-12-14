@@ -2270,3 +2270,59 @@ textarea:focus {
     padding: 9px 10px;
   }
 }
+
+/* DYNAMIC CUSTOMISABLE DYSLEXIA OVERLAYS (10 PRESETS + CUSTOM COLOUR + STRENGTH + INK) */
+.app-shell.hub-tinted {
+  background-color: var(--dys-bg, #fdf6e3);
+  color: var(--dys-text, #1e293b);
+}
+
+.app-shell.hub-tinted .top-bar,
+.app-shell.hub-tinted .dashboard-overview,
+.app-shell.hub-tinted .section-panel,
+.app-shell.hub-tinted .question-card,
+.app-shell.hub-tinted .side-card,
+.app-shell.hub-tinted .stat-card,
+.app-shell.hub-tinted .course-card,
+.app-shell.hub-tinted .dash-stat-box,
+.app-shell.hub-tinted .dash-tile,
+.app-shell.hub-tinted textarea,
+.app-shell.hub-tinted input:not([type="color"]):not([type="checkbox"]):not([type="radio"]),
+.app-shell.hub-tinted select {
+  background-color: var(--dys-surface, #fffdf5) !important;
+  background-image: none !important;
+  color: var(--dys-text, #1e293b) !important;
+  border-color: var(--dys-border, #e5d8b2) !important;
+}
+
+.app-shell.hub-tinted p,
+.app-shell.hub-tinted li,
+.app-shell.hub-tinted h1,
+.app-shell.hub-tinted h2,
+.app-shell.hub-tinted h3,
+.app-shell.hub-tinted td,
+.app-shell.hub-tinted th {
+  color: var(--dys-text, #1e293b);
+}
+
+.custom-color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1.5px dashed var(--border);
+}
+
+.custom-color-input {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  cursor: pointer;
+}
