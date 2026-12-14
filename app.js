@@ -403,11 +403,16 @@
       customVideos: {},
       hubTextSize: "md",
       hubCreamMode: false,
+      hubTint: "none",
+      hubDyslexiaFont: false,
+      hubSpacing: "normal",
+      hubReadingRuler: false,
       readSpeed: 0.96,
       pendingCloudQueue: [],
       hwDraftsByPupil: {},
       readTeacherMessageIds: [],
-      weakQuizRecentIds: []
+      weakQuizRecentIds: [],
+      quizzerStats: { completed: 0, bestPct: 0, bestStreak: 0 }
     };
   }
 
@@ -431,12 +436,17 @@
         customVideos: state.customVideos,
         rememberedPupil: state.rememberedPupil,
         hubTextSize: state.hubTextSize || "md",
-        hubCreamMode: Boolean(state.hubCreamMode),
+        hubCreamMode: state.hubTint === "cream" || Boolean(state.hubCreamMode),
+        hubTint: state.hubTint || (state.hubCreamMode ? "cream" : "none"),
+        hubDyslexiaFont: Boolean(state.hubDyslexiaFont),
+        hubSpacing: state.hubSpacing || "normal",
+        hubReadingRuler: Boolean(state.hubReadingRuler),
         readSpeed: Number(state.readSpeed) || 0.96,
         pendingCloudQueue: Array.isArray(state.pendingCloudQueue) ? state.pendingCloudQueue.slice(-100) : [],
         hwDraftsByPupil: state.hwDraftsByPupil || {},
         readTeacherMessageIds: Array.isArray(state.readTeacherMessageIds) ? state.readTeacherMessageIds.slice(-200) : [],
-        weakQuizRecentIds: Array.isArray(state.weakQuizRecentIds) ? state.weakQuizRecentIds.slice(-40) : []
+        weakQuizRecentIds: Array.isArray(state.weakQuizRecentIds) ? state.weakQuizRecentIds.slice(-40) : [],
+        quizzerStats: state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0 }
       }));
     } catch {}
   }
@@ -493,6 +503,10 @@
     // Global Pupil Reading & Accessibility Controls
     hubTextSize: saved.hubTextSize || "md",
     hubCreamMode: Boolean(saved.hubCreamMode),
+    hubTint: saved.hubTint || (saved.hubCreamMode ? "cream" : "none"),
+    hubDyslexiaFont: Boolean(saved.hubDyslexiaFont),
+    hubSpacing: saved.hubSpacing || "normal",
+    hubReadingRuler: Boolean(saved.hubReadingRuler),
     readSpeed: Number(saved.readSpeed) || 0.96,
     showA11yBar: false,
     // Offline & Auto-Retry Sync Queue
@@ -517,6 +531,9 @@
     boosterFixAnswers: {},
     quizzerTopic: "ALL",
     quizzerLength: 10,
+    quizzerTimedMode: false,
+    quizzerSecondsLeft: 0,
+    quizzerTimerId: null,
     quizzerQuestions: [],
     quizzerIndex: 0,
     quizzerSelected: null,
@@ -526,6 +543,9 @@
     quizzerHistory: [],
     quizzerDone: false,
     quizzerRecentIds: [],
+    quizzerStats: (saved.quizzerStats && typeof saved.quizzerStats === "object")
+      ? saved.quizzerStats
+      : { completed: 0, bestPct: 0, bestStreak: 0 },
     speakingText: "",
  // 'dashboard' | 'drills' | 'lessons' | 'practice' | 'cases' | 'homework' | 'progress' | 'teacher'
 
@@ -2522,26 +2542,43 @@
   function renderLessonsTab() {
     const topicLessons = DATA.lessons.filter(l => l.topic === state.lessonTopic);
     const activeLesson = topicLessons.find(l => l.title === state.lessonTitle) || topicLessons[0] || DATA.lessons[0];
+    const guide = (window.SQA_LESSON_GUIDES && window.SQA_LESSON_GUIDES[activeLesson.title]) || null;
     const customVid = state.customVideos[activeLesson.title];
     const videoId = customVid?.videoId || activeLesson.video?.videoId || "";
     const videoTitle = customVid?.title || activeLesson.video?.title || activeLesson.title;
-    const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent("SQA National 5 Business Management " + activeLesson.title)}`;
 
     const defs = activeLesson.definitions || [];
     const safeCardIdx = defs.length ? state.flashcardIdx % defs.length : 0;
     const activeCard = defs[safeCardIdx];
 
+    const specOutcomes = (guide && Array.isArray(guide.specOutcomes)) ? guide.specOutcomes : [];
+    const mergedPoints = [
+      ...(activeLesson.points || []),
+      ...((guide && Array.isArray(guide.deepNotes)) ? guide.deepNotes : [])
+    ];
+    const lessonMistakes = (activeLesson.mistakes && activeLesson.mistakes.length)
+      ? activeLesson.mistakes
+      : ((guide && Array.isArray(guide.mistakes)) ? guide.mistakes : []);
+    const lessonModel = activeLesson.model || (guide && guide.model) || "";
+    const lessonTasks = (activeLesson.tasks && activeLesson.tasks.length)
+      ? activeLesson.tasks
+      : ((guide && Array.isArray(guide.tasks)) ? guide.tasks : []);
+    const lessonReadAloudText = `${activeLesson.title}. ${activeLesson.overview || ""} ${specOutcomes.length ? "What you must know for Qualifications Scotland National 5: " + specOutcomes.join(" ") : ""} Key revision notes: ${mergedPoints.slice(0, 6).join(" ")}`;
+
     return `
       <section class="section-panel">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
           <div>
-            <p class="kicker">COURSE NOTES, FLASHCARDS & YOUTUBE VIDEO LESSONS</p>
-            <h2 style="margin-bottom:4px;">30 SQA National 5 Lessons with Matched YouTube Videos</h2>
+            <p class="kicker">QUALIFICATIONS SCOTLAND COURSE SPEC · NOTES, FLASHCARDS &amp; VIDEOS</p>
+            <h2 style="margin-bottom:4px;">${DATA.lessons.length} Qualifications Scotland National 5 Lessons</h2>
             <p style="margin:0;color:var(--text-secondary);font-size:14px;">
-              Select a course area and subtopic to watch the matched revision video, study catch-up notes, flip key-term flashcards, and test yourself.
+              Strictly aligned to the official Qualifications Scotland (SQA) National 5 Business Management Course Specification — watch the matched video, review exam outcomes &amp; catch-up notes, flip key-term flashcards, and test yourself.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" data-launch-topic-quiz="${escapeHtml(activeLesson.topic)}" style="background:#0284c7;border-color:#0284c7;">
+              🎯 Quiz Me on ${escapeHtml(activeLesson.topic)}
+            </button>
             <button type="button" class="btn btn-soft btn-sm" data-drill-topic="${escapeHtml(activeLesson.topic)}">
               ⚡ Drill ${escapeHtml(activeLesson.topic)} Questions
             </button>
@@ -2585,14 +2622,30 @@
           <!-- Main Lesson Content + Matched YouTube Video + Flashcards -->
           <article class="question-card">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-              <span class="badge badge-primary">${escapeHtml(activeLesson.topic)}</span>
-              <span class="badge">${defs.length} Key Terms · Video Lesson Included</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="badge badge-primary">${escapeHtml(activeLesson.topic)}</span>
+                <span class="badge">SCQF Level 5 · ${defs.length} Key Terms</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm no-print" data-read-text="${escapeHtml(lessonReadAloudText)}" title="Listen to this lesson read aloud">
+                🔊 Listen to Lesson Notes
+              </button>
             </div>
 
             <h2 style="margin:8px 0 8px 0;font-size:22px;">${escapeHtml(activeLesson.title)}</h2>
             <p style="font-size:15px;color:var(--text-secondary);margin-top:0;">
               ${escapeHtml(activeLesson.overview)}
             </p>
+
+            ${specOutcomes.length ? `
+              <div class="sqa-spec-box">
+                <strong style="display:block;font-size:13.5px;color:#4338ca;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.03em;">
+                  🏴󠁧󠁢󠁳󠁣󠁴󠁿 Qualifications Scotland (SQA) N5 Spec — What You Must Know
+                </strong>
+                <ul class="point-list" style="margin:0;font-size:13.5px;">
+                  ${specOutcomes.map(o => `<li style="margin-bottom:5px;">${escapeHtml(o)}</li>`).join("")}
+                </ul>
+              </div>
+            ` : ""}
 
             <!-- MATCHED YOUTUBE VIDEO PLAYER -->
             <div class="video-card">
@@ -2652,11 +2705,27 @@
 
             <!-- DETAILED CATCH-UP NOTES & KEY POINTS -->
             <div style="margin-top:18px;">
-              <h3 style="font-size:17px;margin-bottom:8px;">Core Knowledge & Catch-Up Notes (For Revision & Missed Classes)</h3>
+              <h3 style="font-size:17px;margin-bottom:8px;">Core Qualifications Scotland Knowledge &amp; Catch-Up Notes</h3>
               <ul class="point-list">
-                ${(activeLesson.points || []).map(pt => `<li style="margin-bottom:7px;">${escapeHtml(pt)}</li>`).join("")}
+                ${mergedPoints.map(pt => `<li style="margin-bottom:7px;">${escapeHtml(pt)}</li>`).join("")}
               </ul>
             </div>
+
+            ${guide && guide.comparisonTable ? `
+              <div style="margin-top:14px;">
+                <strong style="font-size:14.5px;display:block;margin-bottom:4px;">📊 ${escapeHtml(guide.comparisonTable.title)}</strong>
+                <div class="sqa-table-wrap">
+                  <table class="sqa-ref-table">
+                    <thead>
+                      <tr>${guide.comparisonTable.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr>
+                    </thead>
+                    <tbody>
+                      ${guide.comparisonTable.rows.map(row => `<tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<strong>${escapeHtml(cell)}</strong>` : escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ` : ""}
 
             <!-- WORKED BUSINESS EXAMPLE & EXAM TECHNIQUE -->
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:16px;">
@@ -2698,21 +2767,21 @@
               ` : ""}
             ` : ""}
 
-            <!-- COMMON EXAM MISTAKES & MODEL SHORT ANSWER (Original Floot Sections) -->
-            ${(activeLesson.mistakes && activeLesson.mistakes.length) || activeLesson.model ? `
+            <!-- COMMON EXAM MISTAKES & MODEL SHORT ANSWER -->
+            ${lessonMistakes.length || lessonModel ? `
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px;">
-                ${activeLesson.mistakes && activeLesson.mistakes.length ? `
+                ${lessonMistakes.length ? `
                   <div class="side-card" style="background:#fff7ed;border-color:#fed7aa;">
-                    <strong style="color:#c2410c;display:block;margin-bottom:4px;">⚠️ Common Exam Mistakes to Avoid</strong>
+                    <strong style="color:#c2410c;display:block;margin-bottom:4px;">⚠️ Common SQA Exam Mistakes to Avoid</strong>
                     <ul class="point-list" style="font-size:13.5px;margin:0;">
-                      ${activeLesson.mistakes.map(m => `<li>${escapeHtml(m)}</li>`).join("")}
+                      ${lessonMistakes.map(m => `<li>${escapeHtml(m)}</li>`).join("")}
                     </ul>
                   </div>
                 ` : ""}
-                ${activeLesson.model ? `
+                ${lessonModel ? `
                   <div class="side-card" style="background:#f0fdf4;border-color:#bbf7d0;">
-                    <strong style="color:#15803d;display:block;margin-bottom:4px;">✓ Model Short Answer</strong>
-                    <p style="margin:0;font-size:13.5px;">${escapeHtml(activeLesson.model)}</p>
+                    <strong style="color:#15803d;display:block;margin-bottom:4px;">✓ Qualifications Scotland Model Answer</strong>
+                    <p style="margin:0;font-size:13.5px;white-space:pre-line;">${escapeHtml(lessonModel)}</p>
                   </div>
                 ` : ""}
               </div>
@@ -2765,12 +2834,12 @@
               </div>
             ` : ""}
 
-            <!-- SIMPLE LESSON TASKS & CHECK YOUR UNDERSTANDING (Original Floot Sections) -->
-            ${activeLesson.tasks && activeLesson.tasks.length ? `
+            <!-- CHECK YOUR UNDERSTANDING TASKS -->
+            ${lessonTasks.length ? `
               <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--border);">
-                <h3 style="font-size:17px;margin:0 0 10px 0;">✍️ Simple Lesson Tasks</h3>
+                <h3 style="font-size:17px;margin:0 0 10px 0;">✍️ Check Your Understanding Tasks</h3>
                 <div style="display:flex;flex-direction:column;gap:12px;">
-                  ${activeLesson.tasks.map((t, idx) => {
+                  ${lessonTasks.map((t, idx) => {
                     const tKey = `${activeLesson.topic}|${activeLesson.title}|${idx}`;
                     const tAns = state.lessonTaskAnswers[tKey] || "";
                     const tRev = state.lessonTaskRevealed[tKey];
@@ -5105,7 +5174,29 @@
     };
   }
 
+  function stopQuizzerTimer() {
+    if (state.quizzerTimerId) {
+      clearInterval(state.quizzerTimerId);
+      state.quizzerTimerId = null;
+    }
+  }
+
+  function recordQuizzerCompletion() {
+    stopQuizzerTimer();
+    const totalQ = state.quizzerQuestions.length;
+    if (!totalQ) return;
+    const pct = Math.round((state.quizzerScore / totalQ) * 100);
+    const prev = state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0 };
+    state.quizzerStats = {
+      completed: (Number(prev.completed) || 0) + 1,
+      bestPct: Math.max(Number(prev.bestPct) || 0, pct),
+      bestStreak: Math.max(Number(prev.bestStreak) || 0, Number(state.quizzerBestStreak) || 0)
+    };
+    saveLocalState();
+  }
+
   function startQuizzer(customQuestions = null) {
+    stopQuizzerTimer();
     let picked = [];
     if (Array.isArray(customQuestions) && customQuestions.length) {
       picked = customQuestions.map(shuffleMcqOptions);
@@ -5139,7 +5230,7 @@
       addFrom(oldGen, targetLen);
 
       picked = chosen.sort(() => Math.random() - 0.5).map(shuffleMcqOptions);
-      state.quizzerRecentIds = [...(state.quizzerRecentIds || []), ...picked.map(q => q.id)].slice(-50);
+      state.quizzerRecentIds = [...(state.quizzerRecentIds || []), ...picked.map(q => q.id)].slice(-90);
     }
 
     state.quizzerQuestions = picked;
@@ -5150,20 +5241,48 @@
     state.quizzerBestStreak = 0;
     state.quizzerHistory = [];
     state.quizzerDone = false;
+    state.quizzerSecondsLeft = state.quizzerTimedMode ? Math.max(60, picked.length * 35) : 0;
     state.activeTab = "quizzer";
+    if (state.quizzerTimedMode && picked.length) {
+      state.quizzerTimerId = setInterval(() => {
+        if (state.activeTab !== "quizzer" || state.quizzerDone) {
+          stopQuizzerTimer();
+          return;
+        }
+        state.quizzerSecondsLeft = Math.max(0, state.quizzerSecondsLeft - 1);
+        const el = document.getElementById("quizzer-timer-display");
+        if (el) {
+          const m = String(Math.floor(state.quizzerSecondsLeft / 60)).padStart(2, "0");
+          const s = String(state.quizzerSecondsLeft % 60).padStart(2, "0");
+          el.textContent = `${m}:${s}`;
+        }
+        if (state.quizzerSecondsLeft === 0) {
+          state.quizzerDone = true;
+          recordQuizzerCompletion();
+          render();
+        }
+      }, 1000);
+    }
     render();
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}
   }
 
   function renderQuizzerTab() {
     const BDATA = window.BOOSTER_QUIZ_DATA || { level: "SQA", mcqs: [] };
+    const allCards = getAllFlashcards();
+    const countForTopic = (t) => {
+      if (t === "ALL") return (BDATA.mcqs || []).length + allCards.length;
+      if (t === "Exam Traps & Command Words") return (BDATA.mcqs || []).filter(m => m.topic === t).length;
+      return (BDATA.mcqs || []).filter(m => m.topic === t).length + allCards.filter(c => c.topic === t).length;
+    };
     const topicOptions = [
-      { value: "ALL", label: "All 5 Course Areas + Exam Traps (Mixed Blitz)" },
-      { value: "Exam Traps & Command Words", label: "🚫 Exam Traps & Command Words" },
-      ...Object.keys(DATA.courseAreas).map(t => ({ value: t, label: t }))
+      { value: "ALL", label: `All 5 Course Areas + Exam Traps (${countForTopic("ALL")} Qs)` },
+      { value: "Exam Traps & Command Words", label: `🚫 Exam Traps & Command Words (${countForTopic("Exam Traps & Command Words")} Qs)` },
+      ...Object.keys(DATA.courseAreas).map(t => ({ value: t, label: `${t} (${countForTopic(t)} Qs)` }))
     ];
     const hasActiveQuiz = Array.isArray(state.quizzerQuestions) && state.quizzerQuestions.length > 0;
     const totalQ = state.quizzerQuestions.length;
+    const stats = state.quizzerStats || { completed: 0, bestPct: 0, bestStreak: 0 };
 
     const renderSetupBar = () => `
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;padding:14px;border-radius:12px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:16px;">
@@ -5176,8 +5295,19 @@
         <div>
           <label for="quizzer-length-select" style="display:block;font-size:12px;font-weight:800;color:var(--text-secondary);margin-bottom:4px;">QUESTIONS</label>
           <select id="quizzer-length-select" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:13.5px;font-weight:600;background:#fff;">
-            ${[5, 10, 15].map(n => `<option value="${n}" ${Number(state.quizzerLength) === n ? "selected" : ""}>${n} Questions</option>`).join("")}
+            ${[
+              [5, "5 Questions (Quick)"],
+              [10, "10 Questions (Standard)"],
+              [15, "15 Questions (Challenge)"],
+              [20, "20 Questions (Big Blitz)"],
+              [30, "30 Questions (Full Marathon)"]
+            ].map(([n, lbl]) => `<option value="${n}" ${Number(state.quizzerLength) === n ? "selected" : ""}>${lbl}</option>`).join("")}
           </select>
+        </div>
+        <div>
+          <button type="button" class="btn ${state.quizzerTimedMode ? "btn-primary" : "btn-outline"} btn-sm" id="btn-toggle-quizzer-timer" style="padding:9px 12px;${state.quizzerTimedMode ? "background:#d97706;border-color:#d97706;" : ""}">
+            ⏱️ Timed Mode: ${state.quizzerTimedMode ? "ON" : "OFF"}
+          </button>
         </div>
         <button type="button" class="btn btn-primary" id="btn-start-quizzer" style="padding:9px 18px;">
           ${hasActiveQuiz ? "↻ Start Fresh Quiz" : "🎯 Start Multiple Choice Quiz"}
@@ -5186,32 +5316,44 @@
     `;
 
     if (!hasActiveQuiz) {
-      const totalPool = (BDATA.mcqs || []).length + getAllFlashcards().length;
+      const totalPool = countForTopic("ALL");
+      const quickPacks = [
+        { topic: "ALL", len: 10, icon: "🔥", title: "10-Question Mixed Blitz", desc: "All 5 course areas + exam traps" },
+        { topic: "ALL", len: 30, icon: "🏆", title: "30-Question Full Marathon", desc: `Ultimate ${BDATA.level} course challenge` },
+        { topic: "Exam Traps & Command Words", len: 10, icon: "🚫", title: "Banned Words & Command Rules", desc: "Master SQA exam technique fast" },
+        { topic: "Understanding Business", len: 15, icon: "🏢", title: "Understanding Business", desc: `${countForTopic("Understanding Business")} SQA questions available` },
+        { topic: "Management of Marketing", len: 15, icon: "📣", title: "Management of Marketing", desc: `${countForTopic("Management of Marketing")} SQA questions available` },
+        { topic: "Management of Operations", len: 15, icon: "⚙️", title: "Management of Operations", desc: `${countForTopic("Management of Operations")} SQA questions available` },
+        { topic: "Management of People", len: 15, icon: "👥", title: "Management of People", desc: `${countForTopic("Management of People")} SQA questions available` },
+        { topic: "Management of Finance", len: 15, icon: "💷", title: "Management of Finance", desc: `${countForTopic("Management of Finance")} SQA questions & calculations` }
+      ];
       return `
         <section class="section-panel">
-          <p class="kicker">QUICK-FIRE MULTIPLE CHOICE QUIZZER · ${escapeHtml(BDATA.level.toUpperCase())}</p>
-          <h2 style="margin:0 0 6px 0;">🎯 Multiple Choice Quizzer</h2>
-          <p style="margin:0 0 14px 0;color:var(--text-secondary);font-size:14px;">
-            Test your ${escapeHtml(BDATA.level)} Business Management knowledge at speed! Includes <strong>${totalPool}+</strong> auto-shuffled SQA scenario, exam trap, command word, and key-term questions with instant feedback and streak tracking.
-          </p>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <div>
+              <p class="kicker">EXPANDED MULTIPLE CHOICE QUIZZER · ${escapeHtml(BDATA.level.toUpperCase())}</p>
+              <h2 style="margin:0 0 6px 0;">🎯 Multiple Choice Quizzer (${totalPool} Questions!)</h2>
+              <p style="margin:0;color:var(--text-secondary);font-size:14px;">
+                Practise <strong>${(BDATA.mcqs || []).length} curated Qualifications Scotland scenario, calculation &amp; exam-trap MCQs</strong> plus <strong>${allCards.length} key-term definition questions</strong> — choose 5 to 30 questions, untimed or timed!
+              </p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="badge badge-primary">Quizzes Done: ${stats.completed}</span>
+              <span class="badge badge-success">Best Score: ${stats.bestPct}%</span>
+              <span class="badge badge-warning">🔥 Best Streak: ${stats.bestStreak}</span>
+            </div>
+          </div>
+
           ${renderSetupBar()}
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
-            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="ALL" data-quick-quiz-len="10">
-              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">🔥 10-Question Mixed Blitz</strong>
-              <span style="font-size:12.5px;color:var(--text-secondary);">All 5 course areas + exam traps</span>
-            </button>
-            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="Exam Traps & Command Words" data-quick-quiz-len="6">
-              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">🚫 Banned Words &amp; Command Rules</strong>
-              <span style="font-size:12.5px;color:var(--text-secondary);">Nail SQA exam technique fast</span>
-            </button>
-            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="Management of Finance" data-quick-quiz-len="10">
-              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">💷 Finance &amp; Formulae Blitz</strong>
-              <span style="font-size:12.5px;color:var(--text-secondary);">Sources, statements &amp; key terms</span>
-            </button>
-            <button type="button" class="mastery-row-btn" data-quick-quiz-topic="Management of Marketing" data-quick-quiz-len="10">
-              <strong style="display:block;font-size:14.5px;margin-bottom:2px;">📣 Marketing Mix Blitz</strong>
-              <span style="font-size:12.5px;color:var(--text-secondary);">Research, pricing, promotion &amp; more</span>
-            </button>
+
+          <h3 style="font-size:15px;margin:0 0 10px 0;">1-Tap Quiz Packs (All Course Areas)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px;">
+            ${quickPacks.map(p => `
+              <button type="button" class="mastery-row-btn" data-quick-quiz-topic="${escapeHtml(p.topic)}" data-quick-quiz-len="${p.len}">
+                <strong style="display:block;font-size:14.5px;margin-bottom:2px;">${p.icon} ${escapeHtml(p.title)}</strong>
+                <span style="font-size:12.5px;color:var(--text-secondary);">${escapeHtml(p.desc)}</span>
+              </button>
+            `).join("")}
           </div>
         </section>
       `;
@@ -5231,7 +5373,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
               <div>
                 <h3 style="margin:0 0 4px 0;font-size:20px;">You scored ${state.quizzerScore} / ${totalQ} (${pct}%) — ${band}</h3>
-                <p style="margin:0;font-size:13.5px;">Best Streak: <strong>🔥 ${state.quizzerBestStreak} in a row</strong> · ${missed.length === 0 ? "Flawless round — zero mistakes!" : `${missed.length} ${missed.length === 1 ? "question" : "questions"} to review below.`}</p>
+                <p style="margin:0;font-size:13.5px;">Best Streak: <strong>🔥 ${state.quizzerBestStreak} in a row</strong> · Personal Best: <strong>${stats.bestPct}%</strong> · ${missed.length === 0 ? "Flawless round — zero mistakes!" : `${missed.length} ${missed.length === 1 ? "question" : "questions"} to review below.`}</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 ${missed.length > 0 ? `<button type="button" class="btn btn-outline btn-sm" id="btn-quizzer-retry-missed" style="background:#fff;">🔁 Retry ${missed.length} Missed</button>` : ""}
@@ -5262,6 +5404,8 @@
     const isAnswered = state.quizzerSelected !== null;
     const isRight = isAnswered && state.quizzerSelected === q.correct;
     const progressPct = Math.round(((state.quizzerIndex + (isAnswered ? 1 : 0)) / totalQ) * 100);
+    const qMins = String(Math.floor(state.quizzerSecondsLeft / 60)).padStart(2, "0");
+    const qSecs = String(state.quizzerSecondsLeft % 60).padStart(2, "0");
 
     return `
       <section class="section-panel">
@@ -5271,6 +5415,7 @@
             <h2 style="margin:0;">🎯 Question ${state.quizzerIndex + 1} of ${totalQ}</h2>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${state.quizzerTimedMode ? `<span class="badge badge-primary">⏱️ <span id="quizzer-timer-display">${qMins}:${qSecs}</span></span>` : ""}
             <span class="badge badge-success">✓ Score: ${state.quizzerScore}/${state.quizzerIndex + (isAnswered ? 1 : 0)}</span>
             <span class="badge badge-warning">🔥 Streak: ${state.quizzerStreak}</span>
             <button type="button" class="btn btn-outline btn-sm" id="btn-quizzer-change-topic">⚙ Change Topic</button>
@@ -5316,6 +5461,160 @@
               </button>
             </div>
           ` : ""}
+        </div>
+      </section>
+    `;
+  }
+
+  let readingRulerBound = false;
+  function syncReadingRuler() {
+    if (typeof document === "undefined") return;
+    let ruler = document.getElementById("hub-reading-ruler");
+    if (!ruler) {
+      ruler = document.createElement("div");
+      ruler.id = "hub-reading-ruler";
+      ruler.setAttribute("aria-hidden", "true");
+      document.body.appendChild(ruler);
+    }
+    ruler.style.display = state.hubReadingRuler ? "block" : "none";
+    if (!readingRulerBound) {
+      readingRulerBound = true;
+      const moveRuler = (clientY) => {
+        const el = document.getElementById("hub-reading-ruler");
+        if (!el || !state.hubReadingRuler) return;
+        const y = Math.max(0, Math.min(window.innerHeight - 46, clientY - 23));
+        el.style.top = `${y}px`;
+      };
+      window.addEventListener("mousemove", e => moveRuler(e.clientY), { passive: true });
+      window.addEventListener("touchmove", e => {
+        if (e.touches && e.touches[0]) moveRuler(e.touches[0].clientY);
+      }, { passive: true });
+    }
+  }
+
+  function renderDyslexiaFriendlyTab() {
+    const activeTint = state.hubTint || (state.hubCreamMode ? "cream" : "none");
+    const tints = [
+      { key: "none", label: "Default White", color: "#ffffff" },
+      { key: "cream", label: "Warm Cream", color: "#fdf6e3" },
+      { key: "blue", label: "Soft Blue", color: "#dbeafe" },
+      { key: "mint", label: "Mint Green", color: "#dcfce7" },
+      { key: "peach", label: "Warm Peach", color: "#ffedd5" },
+      { key: "yellow", label: "Soft Yellow", color: "#fef9c3" }
+    ];
+    const sampleReadText = "A private limited company has limited liability, which means shareholders can only lose the capital they invested in shares, protecting their personal assets.";
+
+    return `
+      <section class="section-panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+          <div>
+            <p class="kicker">DYSLEXIA-FRIENDLY READING &amp; REVISION TOOLKIT</p>
+            <h2 style="margin:0 0 4px 0;">🧩 Dyslexia-Friendly Settings &amp; Study Support</h2>
+            <p style="margin:0;color:var(--text-secondary);font-size:14px;">
+              Every setting you choose here applies instantly across the <strong>entire hub</strong> (Lessons, Drills, Quizzer, Homework &amp; Case Studies) and stays saved on your device.
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-dyslexia-preset" style="background:#059669;border-color:#059669;">
+              ✨ Apply Recommended Dyslexia Mode
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-dyslexia-reset">
+              ↺ Reset to Default
+            </button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
+          <!-- 1. Pastel Screen Overlays -->
+          <div class="side-card">
+            <strong style="font-size:15px;display:block;margin-bottom:4px;">🎨 1. Pastel Colour Overlay (Reduces Glare)</strong>
+            <p style="margin:0 0 8px 0;font-size:13px;color:var(--text-secondary);">Choose the soft background colour that feels calmest and easiest on your eyes:</p>
+            <div class="dyslexia-swatch-grid">
+              ${tints.map(t => `
+                <button type="button" class="dyslexia-swatch-btn ${activeTint === t.key ? "active" : ""}" data-hub-tint="${t.key}">
+                  <span class="dyslexia-swatch-dot" style="background:${t.color};"></span>
+                  <span>${escapeHtml(t.label)}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+
+          <!-- 2. Font, Spacing & Text Size -->
+          <div class="side-card" style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <strong style="font-size:15px;display:block;margin-bottom:6px;">🔤 2. Dyslexia-Friendly Font &amp; Size</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn ${state.hubDyslexiaFont ? "btn-primary" : "btn-outline"} btn-sm" id="btn-dyslexia-font-toggle">
+                  ${state.hubDyslexiaFont ? "✓ Dyslexia-Friendly Font: ON" : "Dyslexia-Friendly Font: OFF"}
+                </button>
+                <button type="button" class="btn ${state.hubTextSize === "md" ? "btn-primary" : "btn-outline"} btn-sm" data-hub-size="md">A Normal</button>
+                <button type="button" class="btn ${state.hubTextSize === "lg" ? "btn-primary" : "btn-outline"} btn-sm" data-hub-size="lg">A+ Large</button>
+                <button type="button" class="btn ${state.hubTextSize === "xl" ? "btn-primary" : "btn-outline"} btn-sm" data-hub-size="xl">A++ Extra Large</button>
+              </div>
+            </div>
+
+            <div>
+              <strong style="font-size:15px;display:block;margin-bottom:6px;">↔️ 3. Letter, Word &amp; Line Spacing</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn ${state.hubSpacing === "normal" ? "btn-primary" : "btn-outline"} btn-sm" data-hub-spacing="normal">Normal</button>
+                <button type="button" class="btn ${state.hubSpacing === "relaxed" ? "btn-primary" : "btn-outline"} btn-sm" data-hub-spacing="relaxed">Relaxed Spacing</button>
+                <button type="button" class="btn ${state.hubSpacing === "wide" ? "btn-primary" : "btn-outline"} btn-sm" data-hub-spacing="wide">Extra-Wide Spacing</button>
+              </div>
+            </div>
+
+            <div>
+              <strong style="font-size:15px;display:block;margin-bottom:6px;">📏 4. Interactive Reading Ruler (Line Focus Strip)</strong>
+              <p style="margin:0 0 8px 0;font-size:13px;color:var(--text-secondary);">Follows your mouse or finger to keep your eyes locked on one line at a time.</p>
+              <button type="button" class="btn ${state.hubReadingRuler ? "btn-primary" : "btn-outline"} btn-sm" id="btn-reading-ruler-toggle" style="${state.hubReadingRuler ? "background:#d97706;border-color:#d97706;" : ""}">
+                ${state.hubReadingRuler ? "✓ Reading Ruler: ON (Move mouse/finger)" : "📏 Turn ON Reading Ruler"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Audio Read-Aloud & Voice Dictation Studio -->
+        <div class="side-card" style="margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong style="font-size:15px;display:block;margin-bottom:3px;">🔊 5. Read-Aloud Voice Speed &amp; 🎤 Speech-to-Text Dictation</strong>
+              <p style="margin:0;font-size:13px;color:var(--text-secondary);">Every lesson, question, flashcard, and quiz has a <strong>🔊 Read Aloud</strong> button, and every answer box has a <strong>🎤 Dictate Answer</strong> microphone button!</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="a11y-pill ${state.readSpeed <= 0.8 ? "active" : ""}" data-read-speed="0.75">0.75× Slower</button>
+              <button type="button" class="a11y-pill ${state.readSpeed > 0.8 && state.readSpeed < 1.05 ? "active" : ""}" data-read-speed="0.96">1× Normal</button>
+              <button type="button" class="a11y-pill ${state.readSpeed >= 1.05 ? "active" : ""}" data-read-speed="1.15">1.15× Faster</button>
+              <button type="button" class="btn btn-primary btn-sm" data-read-text="${escapeHtml(sampleReadText)}">🔊 Test Voice</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Reading Comfort Preview -->
+        <div class="question-card" style="margin-top:14px;">
+          <span class="badge badge-primary" style="margin-bottom:8px;">LIVE READING PREVIEW</span>
+          <h3 style="margin:0 0 6px 0;font-size:17px;">How Your SQA Revision Text Looks Right Now</h3>
+          <p style="margin:0 0 8px 0;">
+            ${escapeHtml(sampleReadText)}
+          </p>
+          <ul class="point-list" style="margin:0;">
+            <li><strong>Point 1:</strong> Write 1 clear bullet sentence per mark so answers stay neat and easy to check.</li>
+            <li><strong>Point 2:</strong> Tap <strong>🔊 Read My Answer</strong> before clicking Mark to hear any missing words or typos!</li>
+          </ul>
+        </div>
+
+        <!-- Qualifications Scotland (SQA) Dyslexia Exam Tips -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px;">
+          <div class="side-card" style="background:var(--surface-tint);">
+            <strong style="display:block;margin-bottom:5px;">✍️ SQA Spelling Tolerance</strong>
+            <p style="margin:0;font-size:13.5px;">Qualifications Scotland Business Management markers award marks for <strong>clear business meaning</strong>, not perfect spelling! As long as the word can be understood phonetically, you still earn full marks.</p>
+          </div>
+          <div class="side-card" style="background:#f0fdf4;border-color:#86efac;">
+            <strong style="display:block;margin-bottom:5px;">🧱 Bullet-Point Chunking</strong>
+            <p style="margin:0;font-size:13.5px;">You NEVER have to write long essays! For a 3-mark question, write <strong>3 clearly spaced bullet sentences</strong> (one per mark) and use link words like <em>"which means that…"</em> for Explain questions.</p>
+          </div>
+          <div class="side-card" style="background:#fffbeb;border-color:#fde68a;">
+            <strong style="display:block;margin-bottom:5px;">📋 SQA Assessment Arrangements</strong>
+            <p style="margin:0;font-size:13.5px;">If you have dyslexia support at school, speak with your teacher/Support for Learning about official SQA arrangements such as <strong>extra time, coloured paper/overlays, digital question papers, or ICT/scribe support</strong>.</p>
+          </div>
         </div>
       </section>
     `;
@@ -5874,10 +6173,13 @@
           : state.pupils.filter(p => teacherVisibleClassCodes.has(String(p.classCode || "").toUpperCase())).length)
       : 0;
     const topicsPractisedCount = new Set(getUserAttempts().map(a => a.topic).filter(Boolean)).size;
+    const activeTint = state.hubTint || (state.hubCreamMode ? "cream" : "none");
     const shellClasses = [
       "app-shell",
       state.hubTextSize === "lg" ? "hub-text-lg" : state.hubTextSize === "xl" ? "hub-text-xl" : "",
-      state.hubCreamMode ? "hub-cream-mode" : ""
+      activeTint === "cream" ? "hub-cream-mode" : activeTint !== "none" ? `hub-tint-${activeTint}` : "",
+      state.hubDyslexiaFont ? "hub-dyslexia-font" : "",
+      state.hubSpacing === "relaxed" ? "hub-spacing-relaxed" : state.hubSpacing === "wide" ? "hub-spacing-wide" : ""
     ].filter(Boolean).join(" ");
     const cloudInfo = getCloudStatusState();
     const curSpeed = Number(state.readSpeed) || 0.96;
@@ -5899,7 +6201,7 @@
                 💬 ${getUnreadTeacherMessagesForPupil(state.user).length} New Teacher ${getUnreadTeacherMessagesForPupil(state.user).length === 1 ? "Note" : "Notes"}
               </button>
             ` : ""}
-            <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Cream Tint &amp; Read Aloud Speed">
+            <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Dyslexia Overlays &amp; Read Aloud Speed">
               ♿ Reading
             </button>
             ${!isStandaloneApp ? `
@@ -5925,13 +6227,16 @@
             </div>
             <div class="a11y-group">
               <span class="a11y-label">Overlay:</span>
-              <button type="button" class="a11y-pill ${state.hubCreamMode ? "active" : ""}" id="btn-hub-cream" aria-pressed="${Boolean(state.hubCreamMode)}">🎨 Cream Dyslexia Tint</button>
+              <button type="button" class="a11y-pill ${activeTint === "cream" ? "active" : ""}" id="btn-hub-cream" aria-pressed="${activeTint === "cream"}">🎨 Cream Dyslexia Tint</button>
             </div>
             <div class="a11y-group">
               <span class="a11y-label">Read Aloud Speed:</span>
               <button type="button" class="a11y-pill ${Math.abs(curSpeed - 0.8) < 0.05 ? "active" : ""}" data-read-speed="0.8">0.8×</button>
               <button type="button" class="a11y-pill ${Math.abs(curSpeed - 0.96) < 0.06 ? "active" : ""}" data-read-speed="0.96">1×</button>
               <button type="button" class="a11y-pill ${Math.abs(curSpeed - 1.15) < 0.05 ? "active" : ""}" data-read-speed="1.15">1.15×</button>
+            </div>
+            <div class="a11y-group">
+              <button type="button" class="a11y-pill ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">🧩 Open Dyslexia Toolkit →</button>
             </div>
           </div>
         ` : ""}
@@ -5977,6 +6282,9 @@
           <button type="button" class="nav-tab ${state.activeTab === "quizzer" ? "active" : ""}" data-tab="quizzer">
             🎯 Quizzer
           </button>
+          <button type="button" class="nav-tab ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">
+            🧩 Dyslexia Friendly
+          </button>
           <button type="button" class="nav-tab ${state.activeTab === "progress" ? "active" : ""}" data-tab="progress">
             📊 My Progress
           </button>
@@ -6006,6 +6314,7 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px;">
               <button type="button" class="btn btn-primary btn-sm" data-tab="booster" style="background:#059669;border-color:#059669;">🚀 Grade Booster</button>
               <button type="button" class="btn btn-primary btn-sm" data-tab="quizzer" style="background:#0284c7;border-color:#0284c7;">🎯 MCQ Quizzer</button>
+              <button type="button" class="btn btn-primary btn-sm" data-tab="dyslexia" style="background:#0f766e;border-color:#0f766e;">🧩 Dyslexia Friendly</button>
               <button type="button" class="btn btn-primary btn-sm" data-tab="drills">⚡ Command Drills</button>
               <button type="button" class="btn btn-soft btn-sm" data-tab="flashcards">🃏 Key Term Flashcards</button>
               <button type="button" class="btn btn-soft btn-sm" data-tab="homework">📅 Monthly Homework</button>
@@ -6066,6 +6375,7 @@
         ${state.activeTab === "flashcards" ? renderFlashcardsTab() : ""}
         ${state.activeTab === "booster" ? renderGradeBoosterTab() : ""}
         ${state.activeTab === "quizzer" ? renderQuizzerTab() : ""}
+        ${state.activeTab === "dyslexia" ? renderDyslexiaFriendlyTab() : ""}
         ${state.activeTab === "assignment" ? renderAssignmentTab() : ""}
         ${state.activeTab === "mock" ? renderFullMockTab() : ""}
 
@@ -6087,6 +6397,7 @@
     const root = document.getElementById("app");
     if (!root) return;
     root.innerHTML = state.user ? renderMainHub() : renderLogin();
+    syncReadingRuler();
     bindEvents();
   }
 
@@ -6726,7 +7037,63 @@
     });
 
     document.getElementById("btn-hub-cream")?.addEventListener("click", () => {
-      state.hubCreamMode = !state.hubCreamMode;
+      const isCream = (state.hubTint || (state.hubCreamMode ? "cream" : "none")) === "cream";
+      state.hubTint = isCream ? "none" : "cream";
+      state.hubCreamMode = !isCream;
+      saveLocalState();
+      render();
+    });
+
+    document.querySelectorAll("[data-hub-tint]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tint = btn.getAttribute("data-hub-tint") || "none";
+        state.hubTint = tint;
+        state.hubCreamMode = tint === "cream";
+        saveLocalState();
+        render();
+      });
+    });
+
+    document.getElementById("btn-dyslexia-font-toggle")?.addEventListener("click", () => {
+      state.hubDyslexiaFont = !state.hubDyslexiaFont;
+      saveLocalState();
+      render();
+    });
+
+    document.querySelectorAll("[data-hub-spacing]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.hubSpacing = btn.getAttribute("data-hub-spacing") || "normal";
+        saveLocalState();
+        render();
+      });
+    });
+
+    document.getElementById("btn-reading-ruler-toggle")?.addEventListener("click", () => {
+      state.hubReadingRuler = !state.hubReadingRuler;
+      syncReadingRuler();
+      saveLocalState();
+      render();
+    });
+
+    document.getElementById("btn-dyslexia-preset")?.addEventListener("click", () => {
+      state.hubTint = "cream";
+      state.hubCreamMode = true;
+      state.hubDyslexiaFont = true;
+      state.hubSpacing = "relaxed";
+      state.hubTextSize = "lg";
+      saveLocalState();
+      render();
+    });
+
+    document.getElementById("btn-dyslexia-reset")?.addEventListener("click", () => {
+      state.hubTint = "none";
+      state.hubCreamMode = false;
+      state.hubDyslexiaFont = false;
+      state.hubSpacing = "normal";
+      state.hubTextSize = "md";
+      state.hubReadingRuler = false;
+      state.readSpeed = 0.96;
+      syncReadingRuler();
       saveLocalState();
       render();
     });
@@ -6828,6 +7195,12 @@
       state.quizzerLength = parseInt(e.target.value, 10) || 10;
     });
 
+    document.getElementById("btn-toggle-quizzer-timer")?.addEventListener("click", () => {
+      state.quizzerTimedMode = !state.quizzerTimedMode;
+      if (!state.quizzerTimedMode) stopQuizzerTimer();
+      render();
+    });
+
     document.getElementById("btn-start-quizzer")?.addEventListener("click", () => {
       const tSel = document.getElementById("quizzer-topic-select");
       const lSel = document.getElementById("quizzer-length-select");
@@ -6870,11 +7243,13 @@
         state.quizzerSelected = null;
       } else {
         state.quizzerDone = true;
+        recordQuizzerCompletion();
       }
       render();
     });
 
     document.getElementById("btn-quizzer-change-topic")?.addEventListener("click", () => {
+      stopQuizzerTimer();
       state.quizzerQuestions = [];
       state.quizzerSelected = null;
       state.quizzerDone = false;

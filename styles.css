@@ -1807,4 +1807,194 @@ textarea:focus {
   transition: width 0.25s ease;
 }
 
+/* =====================================================================
+   DYSLEXIA-FRIENDLY TOOLKIT: OVERLAYS, FONT, SPACING & READING RULER
+   ===================================================================== */
+.app-shell.hub-tint-blue { background-color: #e8f3fc; }
+.app-shell.hub-tint-blue .top-bar,
+.app-shell.hub-tint-blue .dashboard-overview,
+.app-shell.hub-tint-blue .section-panel,
+.app-shell.hub-tint-blue .question-card,
+.app-shell.hub-tint-blue .side-card,
+.app-shell.hub-tint-blue .stat-card,
+.app-shell.hub-tint-blue .course-card,
+.app-shell.hub-tint-blue textarea,
+.app-shell.hub-tint-blue input,
+.app-shell.hub-tint-blue select {
+  background-color: #f0f8ff !important;
+  color: #0f172a;
+  border-color: #93c5fd;
+}
+
+.app-shell.hub-tint-mint { background-color: #e6f6ec; }
+.app-shell.hub-tint-mint .top-bar,
+.app-shell.hub-tint-mint .dashboard-overview,
+.app-shell.hub-tint-mint .section-panel,
+.app-shell.hub-tint-mint .question-card,
+.app-shell.hub-tint-mint .side-card,
+.app-shell.hub-tint-mint .stat-card,
+.app-shell.hub-tint-mint .course-card,
+.app-shell.hub-tint-mint textarea,
+.app-shell.hub-tint-mint input,
+.app-shell.hub-tint-mint select {
+  background-color: #f1fbf4 !important;
+  color: #0f172a;
+  border-color: #86efac;
+}
+
+.app-shell.hub-tint-peach { background-color: #fef0e4; }
+.app-shell.hub-tint-peach .top-bar,
+.app-shell.hub-tint-peach .dashboard-overview,
+.app-shell.hub-tint-peach .section-panel,
+.app-shell.hub-tint-peach .question-card,
+.app-shell.hub-tint-peach .side-card,
+.app-shell.hub-tint-peach .stat-card,
+.app-shell.hub-tint-peach .course-card,
+.app-shell.hub-tint-peach textarea,
+.app-shell.hub-tint-peach input,
+.app-shell.hub-tint-peach select {
+  background-color: #fff7f0 !important;
+  color: #1f2937;
+  border-color: #fdba74;
+}
+
+.app-shell.hub-tint-yellow { background-color: #fef9db; }
+.app-shell.hub-tint-yellow .top-bar,
+.app-shell.hub-tint-yellow .dashboard-overview,
+.app-shell.hub-tint-yellow .section-panel,
+.app-shell.hub-tint-yellow .question-card,
+.app-shell.hub-tint-yellow .side-card,
+.app-shell.hub-tint-yellow .stat-card,
+.app-shell.hub-tint-yellow .course-card,
+.app-shell.hub-tint-yellow textarea,
+.app-shell.hub-tint-yellow input,
+.app-shell.hub-tint-yellow select {
+  background-color: #fffde8 !important;
+  color: #1f2937;
+  border-color: #fde047;
+}
+
+.app-shell.hub-dyslexia-font,
+.app-shell.hub-dyslexia-font button,
+.app-shell.hub-dyslexia-font input,
+.app-shell.hub-dyslexia-font textarea,
+.app-shell.hub-dyslexia-font select {
+  font-family: Verdana, "Trebuchet MS", "Comic Sans MS", Arial, sans-serif !important;
+}
+
+.app-shell.hub-spacing-relaxed p,
+.app-shell.hub-spacing-relaxed li,
+.app-shell.hub-spacing-relaxed textarea,
+.app-shell.hub-spacing-relaxed td,
+.app-shell.hub-spacing-relaxed .quizzer-opt-btn {
+  letter-spacing: 0.04em;
+  word-spacing: 0.14em;
+  line-height: 1.8 !important;
+}
+
+.app-shell.hub-spacing-wide p,
+.app-shell.hub-spacing-wide li,
+.app-shell.hub-spacing-wide textarea,
+.app-shell.hub-spacing-wide td,
+.app-shell.hub-spacing-wide .quizzer-opt-btn {
+  letter-spacing: 0.075em;
+  word-spacing: 0.24em;
+  line-height: 2.0 !important;
+}
+
+.dyslexia-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dyslexia-swatch-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: #fff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.dyslexia-swatch-btn.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
+}
+
+.dyslexia-swatch-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.5px solid #94a3b8;
+  flex-shrink: 0;
+}
+
+#hub-reading-ruler {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 46px;
+  top: 40%;
+  pointer-events: none;
+  z-index: 9999;
+  background: rgba(250, 204, 21, 0.18);
+  border-top: 2px solid rgba(217, 119, 6, 0.72);
+  border-bottom: 2px solid rgba(217, 119, 6, 0.72);
+  box-shadow: 0 0 0 2000px rgba(15, 23, 42, 0.14);
+  display: none;
+}
+
+/* QUALIFICATIONS SCOTLAND LESSON SPEC & QUICK-REF TABLES */
+.sqa-spec-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+  border: 1.5px solid #a5b4fc;
+}
+
+.sqa-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.sqa-ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #ffffff;
+}
+
+.sqa-ref-table th {
+  background: var(--surface-alt);
+  text-align: left;
+  padding: 9px 11px;
+  font-weight: 800;
+  color: var(--text);
+  border-bottom: 1.5px solid var(--border);
+}
+
+.sqa-ref-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.sqa-ref-table tr:last-child td {
+  border-bottom: 0;
+}
+
+
 
