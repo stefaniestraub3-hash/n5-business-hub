@@ -6569,6 +6569,9 @@
                 ${getNotifPermissionState() === "granted" ? "🔔 Alerts ON" : "🔔 Enable Alerts"}
               </button>
             ` : ""}
+            <button type="button" class="btn btn-sm no-print" data-tab="dyslexia" style="background:#0f766e;color:#fff;border:1.5px solid #0f766e;font-weight:700;" title="Open Dyslexia-Friendly Reading Support: Pastel Overlays, Dyslexia Font, Reading Ruler &amp; Read Aloud">
+              🧩 Dyslexia Friendly
+            </button>
             <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Dyslexia Overlays &amp; Read Aloud Speed">
               ♿ Reading
             </button>
@@ -6651,7 +6654,7 @@
           <button type="button" class="nav-tab ${state.activeTab === "quizzer" ? "active" : ""}" data-tab="quizzer">
             🎯 Quizzer
           </button>
-          <button type="button" class="nav-tab ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">
+          <button type="button" class="nav-tab ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia" style="${state.activeTab === "dyslexia" ? "background:#0f766e;border-color:#0f766e;color:#fff;" : "background:#f0fdfa;border-color:#5eead4;color:#0f766e;font-weight:800;"}">
             🧩 Dyslexia Friendly
           </button>
           <button type="button" class="nav-tab ${state.activeTab === "progress" ? "active" : ""}" data-tab="progress">
@@ -6680,6 +6683,50 @@
 
             ${!isTeacher ? renderPupilTeacherMessagesCard() : ""}
             ${!isTeacher ? renderPupilNotifOptInCard() : ""}
+
+            ${(() => {
+              const isDyslexiaOn = activeTint !== "none" || Boolean(state.hubDyslexiaFont) || state.hubSpacing !== "normal" || Boolean(state.hubReadingRuler);
+              const quickTints = [
+                { key: "cream", label: "Cream", color: "#fdf6e3" },
+                { key: "blue", label: "Blue", color: "#dbeafe" },
+                { key: "mint", label: "Mint", color: "#dcfce7" },
+                { key: "peach", label: "Peach", color: "#ffedd5" },
+                { key: "yellow", label: "Yellow", color: "#fef9c3" },
+                { key: "none", label: "White", color: "#ffffff" }
+              ];
+              return `
+                <div class="no-print" style="margin-top:14px;padding:15px 18px;border-radius:14px;background:linear-gradient(135deg,#f0fdfa 0%,#fefce8 100%);border:2px solid #0d9488;box-shadow:0 4px 14px rgba(13,148,136,0.10);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+                  <div style="flex:1;min-width:250px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                      <strong style="font-size:15.5px;color:#115e59;">🧩 Dyslexia-Friendly Reading Support</strong>
+                      <span style="font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:999px;background:${isDyslexiaOn ? "#dcfce7" : "#ccfbf1"};color:${isDyslexiaOn ? "#166534" : "#0f766e"};">
+                        ${isDyslexiaOn ? "✓ Dyslexia Settings Active" : "Pastel Overlays · Font · Reading Ruler · Audio"}
+                      </span>
+                    </div>
+                    <p style="margin:0 0 8px 0;font-size:13px;color:#134e4a;line-height:1.45;">
+                      Make every lesson, quiz &amp; past paper easier to read — pick a calm screen colour below or open the full toolkit for Dyslexia Font, Reading Ruler &amp; Read Aloud.
+                    </p>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span style="font-size:11.5px;font-weight:800;color:#0f766e;">Quick Tint:</span>
+                      ${quickTints.map(t => `
+                        <button type="button" data-hub-tint="${t.key}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:${activeTint === t.key ? "2px solid #0f766e" : "1px solid #99f6e4"};background:${activeTint === t.key ? "#ccfbf1" : "#ffffff"};font-size:12px;font-weight:700;color:#134e4a;cursor:pointer;">
+                          <span style="width:12px;height:12px;border-radius:50%;background:${t.color};border:1px solid rgba(15,23,42,0.28);display:inline-block;"></span>
+                          ${t.label}
+                        </button>
+                      `).join("")}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-dash-dyslexia-toggle" style="background:${isDyslexiaOn ? "#059669" : "#0f766e"};border-color:${isDyslexiaOn ? "#059669" : "#0f766e"};padding:9px 14px;">
+                      ${isDyslexiaOn ? "↺ Reset to Default View" : "✨ Turn ON Dyslexia Mode"}
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm" data-tab="dyslexia" style="background:#ffffff;border:1.5px solid #0f766e;color:#0f766e;font-weight:800;padding:9px 14px;">
+                      🧩 Open Full Toolkit →
+                    </button>
+                  </div>
+                </div>
+              `;
+            })()}
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px;">
               <button type="button" class="btn btn-primary btn-sm" data-tab="booster" style="background:#059669;border-color:#059669;">🚀 Grade Booster</button>
@@ -7455,6 +7502,28 @@
       state.hubDyslexiaFont = true;
       state.hubSpacing = "relaxed";
       state.hubTextSize = "lg";
+      saveLocalState();
+      render();
+    });
+
+    document.getElementById("btn-dash-dyslexia-toggle")?.addEventListener("click", () => {
+      const curTint = state.hubTint || (state.hubCreamMode ? "cream" : "none");
+      const isOn = curTint !== "none" || Boolean(state.hubDyslexiaFont) || state.hubSpacing !== "normal" || Boolean(state.hubReadingRuler);
+      if (isOn) {
+        state.hubTint = "none";
+        state.hubCreamMode = false;
+        state.hubDyslexiaFont = false;
+        state.hubSpacing = "normal";
+        state.hubTextSize = "md";
+        state.hubReadingRuler = false;
+        syncReadingRuler();
+      } else {
+        state.hubTint = "cream";
+        state.hubCreamMode = true;
+        state.hubDyslexiaFont = true;
+        state.hubSpacing = "relaxed";
+        state.hubTextSize = "lg";
+      }
       saveLocalState();
       render();
     });
