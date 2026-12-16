@@ -7244,33 +7244,22 @@
             </div>
           </div>
           <div class="user-pill-row">
-            <span id="cloud-status-pill" class="${cloudInfo.cls}" role="status" aria-live="polite">${escapeHtml(cloudInfo.text)}</span>
+            <span id="cloud-status-pill" class="${cloudInfo.cls}" role="status" aria-live="polite" style="font-size:11.5px;">${escapeHtml(cloudInfo.text)}</span>
             ${!isTeacher && getUnreadTeacherMessagesForPupil(state.user).length ? `
               <button type="button" class="btn btn-sm no-print" id="btn-jump-teacher-msgs" style="background:#f59e0b;color:#fff;border:none;font-weight:800;">
-                💬 ${getUnreadTeacherMessagesForPupil(state.user).length} New Teacher ${getUnreadTeacherMessagesForPupil(state.user).length === 1 ? "Note" : "Notes"}
+                💬 ${getUnreadTeacherMessagesForPupil(state.user).length} New
               </button>
             ` : ""}
             ${!isTeacher ? `
-              <button type="button" class="btn btn-outline btn-sm no-print" id="btn-enable-pupil-notifs" style="${getNotifPermissionState() === "granted" ? "background:#f0fdf4;border-color:#86efac;color:#15803d;font-weight:700;" : ""}" title="Enable teacher comment notifications &amp; Home Screen icon badge alerts">
-                ${getNotifPermissionState() === "granted" ? "🔔 Alerts ON" : "🔔 Enable Alerts"}
+              <button type="button" class="btn btn-outline btn-sm no-print" id="btn-enable-pupil-notifs" style="${getNotifPermissionState() === "granted" ? "background:#f0fdf4;border-color:#86efac;color:#15803d;font-weight:700;" : ""}" title="Enable teacher comment notifications &amp; Home Screen badge alerts">
+                ${getNotifPermissionState() === "granted" ? "🔔 ON" : "🔔 Alerts"}
               </button>
             ` : ""}
-            <button type="button" class="btn btn-outline btn-sm no-print" data-toggle-dark="1" title="Toggle Dark Mode / Light Mode">
-              ${state.hubDarkMode ? "☀️ Light" : "🌙 Dark"}
+            <button type="button" class="btn btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" style="background:#0f766e;color:#fff;border:1.5px solid #0f766e;font-weight:700;" title="Display &amp; Dyslexia Controls: Pastel Overlays, Dark Mode, Text Size &amp; Read Aloud">
+              🧩 Display &amp; Dark
             </button>
-            <button type="button" class="btn btn-sm no-print" data-tab="dyslexia" style="background:#0f766e;color:#fff;border:1.5px solid #0f766e;font-weight:700;" title="Open Dyslexia-Friendly Reading Support: Pastel Overlays, Dyslexia Font, Reading Ruler &amp; Read Aloud">
-              🧩 Dyslexia Friendly
-            </button>
-            <button type="button" class="btn btn-outline btn-sm no-print" id="btn-toggle-a11y" aria-expanded="${Boolean(state.showA11yBar)}" title="Reading accessibility controls: Text Size, Dyslexia Overlays &amp; Read Aloud Speed">
-              ♿ Reading
-            </button>
-            ${!isStandaloneApp ? `
-              <button type="button" class="btn btn-primary btn-sm" id="btn-top-install-app" style="background:#7c3aed;">
-                📲 Add App to Phone
-              </button>
-            ` : ""}
             <span class="badge badge-primary">
-              👤 ${escapeHtml(state.user.name)} ${state.user.classCode ? `(${escapeHtml(state.user.classCode)})` : "(Teacher)"}
+              👤 ${escapeHtml(String(state.user.name || "").split(/\s+/)[0])} ${state.user.classCode ? `(${escapeHtml(state.user.classCode)})` : "(Staff)"}
             </span>
             <button type="button" class="btn btn-outline btn-sm" id="btn-logout">
               Sign out
@@ -7310,14 +7299,14 @@
               <button type="button" class="a11y-pill ${Math.abs(curSpeed - 1.15) < 0.05 ? "active" : ""}" data-read-speed="1.15">1.15×</button>
             </div>
             <div class="a11y-group">
-              <button type="button" class="a11y-pill ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">🧩 More Colours &amp; Tools →</button>
+              <button type="button" class="a11y-pill ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia">🧩 Full Dyslexia Toolkit →</button>
             </div>
           </div>
         ` : ""}
         ${state.showTopPhoneModal && !isStandaloneApp ? `
           <div style="margin:12px auto 0;max-width:1180px;padding:12px 16px;background:#f5f3ff;border:1.5px solid #7c3aed;border-radius:12px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
-              <strong>📲 Add the Green "N5 Business" App Icon to Your Phone Screen:</strong><br/>
+              <strong>📲 Add the "N5 Business" App Icon to Your Phone Screen:</strong><br/>
               🍎 <strong>iPhone (Safari):</strong> Tap <strong>Share (↑)</strong> at the bottom &rarr; tap <strong>"Add to Home Screen" (➕)</strong> &rarr; <strong>Add</strong>.<br/>
               🤖 <strong>Android (Chrome):</strong> Tap the <strong>3 dots (⋮)</strong> top-right &rarr; tap <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.
             </div>
@@ -7325,33 +7314,21 @@
           </div>
         ` : ""}
 
-        <!-- NAVIGATION TABS -->
-        <nav class="nav-tabs" id="hub-workspace" style="margin-top:14px;">
+        <!-- CLEAN SINGLE-ROW NAVIGATION TABS -->
+        <nav class="nav-tabs" id="hub-workspace" style="margin-top:12px;">
           ${isTeacher ? `
             <button type="button" class="nav-tab ${state.activeTab === "teacher" ? "active" : ""}" data-tab="teacher" style="font-weight:800;">
-              🎓 Teacher Dashboard (${teacherPupilCount} ${teacherPupilCount === 1 ? "Pupil" : "Pupils"} · Results &amp; Homework)
+              🎓 Teacher Dashboard (${teacherPupilCount})
             </button>
           ` : ""}
           <button type="button" class="nav-tab ${state.activeTab === "dashboard" ? "active" : ""}" data-tab="dashboard">
-            🏠 My Dashboard
-          </button>
-          <button type="button" class="nav-tab ${state.activeTab === "drills" ? "active" : ""}" data-tab="drills">
-            ⚡ Command Word Drills
-          </button>
-          <button type="button" class="nav-tab ${state.activeTab === "practice" ? "active" : ""}" data-tab="practice">
-            📝 Practice
+            🏠 Home
           </button>
           <button type="button" class="nav-tab ${state.activeTab === "lessons" ? "active" : ""}" data-tab="lessons">
-            ▶ Lessons &amp; Videos
-          </button>
-          <button type="button" class="nav-tab ${state.activeTab === "cases" ? "active" : ""}" data-tab="cases">
-            🏢 Case Studies
+            ▶ Lessons
           </button>
           <button type="button" class="nav-tab ${state.activeTab === "homework" ? "active" : ""}" data-tab="homework">
             📅 Homework
-          </button>
-          <button type="button" class="nav-tab ${state.activeTab === "booster" ? "active" : ""}" data-tab="booster">
-            🚀 Grade Booster
           </button>
           <button type="button" class="nav-tab ${state.activeTab === "quizzer" ? "active" : ""}" data-tab="quizzer">
             🎯 Quizzer
@@ -7359,13 +7336,27 @@
           <button type="button" class="nav-tab ${state.activeTab === "revlab" ? "active" : ""}" data-tab="revlab">
             🧮 Revision Lab
           </button>
-          <button type="button" class="nav-tab ${state.activeTab === "dyslexia" ? "active" : ""}" data-tab="dyslexia" style="${state.activeTab === "dyslexia" ? "background:#0f766e;border-color:#0f766e;color:#fff;" : "background:#f0fdfa;border-color:#5eead4;color:#0f766e;font-weight:800;"}">
-            🧩 Dyslexia Friendly
+          <button type="button" class="nav-tab ${state.activeTab === "practice" ? "active" : ""}" data-tab="practice">
+            📝 Practice
           </button>
           <button type="button" class="nav-tab ${state.activeTab === "progress" ? "active" : ""}" data-tab="progress">
-            📊 My Progress
+            📊 Progress
           </button>
         </nav>
+
+        ${["drills", "cases", "booster", "flashcards", "assignment", "exam", "mock", "dyslexia"].includes(state.activeTab) ? `
+          <div class="subpage-breadcrumb no-print">
+            <button type="button" class="btn btn-outline btn-sm" data-tab="dashboard" style="padding:4px 10px;font-size:12px;">← Back to Home</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="quick-booster-pill" data-tab="drills" style="${state.activeTab === "drills" ? "border-color:var(--primary);color:var(--primary);" : ""}">⚡ Drills</button>
+              <button type="button" class="quick-booster-pill" data-tab="cases" style="${state.activeTab === "cases" ? "border-color:var(--primary);color:var(--primary);" : ""}">🏢 Cases</button>
+              <button type="button" class="quick-booster-pill" data-tab="booster" style="${state.activeTab === "booster" ? "border-color:var(--primary);color:var(--primary);" : ""}">🚀 Booster</button>
+              <button type="button" class="quick-booster-pill" data-tab="flashcards" style="${state.activeTab === "flashcards" ? "border-color:var(--primary);color:var(--primary);" : ""}">🃏 Cards</button>
+              <button type="button" class="quick-booster-pill" data-tab="assignment" style="${state.activeTab === "assignment" ? "border-color:var(--primary);color:var(--primary);" : ""}">📋 Assignment</button>
+              <button type="button" class="quick-booster-pill" data-tab="dyslexia" style="${state.activeTab === "dyslexia" ? "border-color:#0f766e;color:#0f766e;" : ""}">🧩 Dyslexia</button>
+            </div>
+          </div>
+        ` : ""}
 
         ${state.activeTab === "teacher" ? renderTeacherTab() : ""}
 
@@ -7454,44 +7445,25 @@
               `;
             })()}
 
+            <div class="quick-booster-strip" aria-label="Quick revision boosters">
+              <button type="button" class="quick-booster-pill" data-tab="booster">🚀 Grade Booster</button>
+              <button type="button" class="quick-booster-pill" id="btn-launch-weakest-quiz">🎯 Fix Weakest 5</button>
+              <button type="button" class="quick-booster-pill" id="btn-launch-mini-exam">⏱️ 10-Mark Sprint</button>
+              ${!isStandaloneApp ? `<button type="button" class="quick-booster-pill" id="btn-top-install-app" style="border-color:var(--primary);color:var(--primary);">📲 Add App to Phone</button>` : ""}
+            </div>
+
             <div class="dash-hub-section">
-              <p class="dash-hub-heading">⚡ Quick Revision &amp; Grade Boosters</p>
+              <p class="dash-hub-heading">🎯 Revise &amp; Play</p>
               <div class="dash-tile-grid">
                 <button type="button" class="dash-tile tile-quizzer" data-tab="quizzer">
                   <span class="dash-tile-icon">🎯</span>
                   <span class="dash-tile-title">MCQ Quizzer</span>
                   <span class="dash-tile-sub">297 quick SQA questions</span>
                 </button>
-                <button type="button" class="dash-tile tile-booster" data-tab="booster">
-                  <span class="dash-tile-icon">🚀</span>
-                  <span class="dash-tile-title">Grade Booster</span>
-                  <span class="dash-tile-sub">Banned words &amp; rules</span>
-                </button>
-                <button type="button" class="dash-tile tile-weakest" id="btn-launch-weakest-quiz">
-                  <span class="dash-tile-icon">🎯</span>
-                  <span class="dash-tile-title">Fix Weakest 5</span>
-                  <span class="dash-tile-sub">Personal target quiz</span>
-                </button>
-                <button type="button" class="dash-tile tile-primary" data-tab="drills">
-                  <span class="dash-tile-icon">⚡</span>
-                  <span class="dash-tile-title">Command Drills</span>
-                  <span class="dash-tile-sub">Identify, Describe, Explain</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="dash-hub-section">
-              <p class="dash-hub-heading">🧮 Interactive Revision Lab (Sims, Gap Buster &amp; Games)</p>
-              <div class="dash-tile-grid">
                 <button type="button" class="dash-tile" data-open-revlab="finance">
                   <span class="dash-tile-icon">📈</span>
-                  <span class="dash-tile-title">Break-Even Sim</span>
-                  <span class="dash-tile-sub">Live sliders &amp; profit chart</span>
-                </button>
-                <button type="button" class="dash-tile" data-open-revlab="finance">
-                  <span class="dash-tile-icon">🧮</span>
-                  <span class="dash-tile-title">Finance Calc Gym</span>
-                  <span class="dash-tile-sub">8 formulas + 60s sprint</span>
+                  <span class="dash-tile-title">Break-Even &amp; Calc Gym</span>
+                  <span class="dash-tile-sub">Live chart + 8 formulas</span>
                 </button>
                 <button type="button" class="dash-tile" data-open-revlab="gapbuster">
                   <span class="dash-tile-icon">⚠️</span>
@@ -7507,9 +7479,9 @@
             </div>
 
             <div class="dash-hub-section">
-              <p class="dash-hub-heading">📚 Learn &amp; Practise</p>
+              <p class="dash-hub-heading">📚 Learn &amp; Homework</p>
               <div class="dash-tile-grid">
-                <button type="button" class="dash-tile" data-tab="lessons">
+                <button type="button" class="dash-tile tile-primary" data-tab="lessons">
                   <span class="dash-tile-icon">▶</span>
                   <span class="dash-tile-title">Lessons &amp; Videos</span>
                   <span class="dash-tile-sub">31 SQA guides &amp; notes</span>
@@ -7519,22 +7491,27 @@
                   <span class="dash-tile-title">Monthly Homework</span>
                   <span class="dash-tile-sub">Class tasks &amp; deadlines</span>
                 </button>
+                <button type="button" class="dash-tile" data-tab="drills">
+                  <span class="dash-tile-icon">⚡</span>
+                  <span class="dash-tile-title">Command Drills</span>
+                  <span class="dash-tile-sub">Identify, Describe, Explain</span>
+                </button>
                 <button type="button" class="dash-tile" data-tab="flashcards">
                   <span class="dash-tile-icon">🃏</span>
                   <span class="dash-tile-title">Flashcards</span>
                   <span class="dash-tile-sub">Key SQA definitions</span>
                 </button>
+              </div>
+            </div>
+
+            <div class="dash-hub-section">
+              <p class="dash-hub-heading">🏆 Exams &amp; Assignment</p>
+              <div class="dash-tile-grid">
                 <button type="button" class="dash-tile" data-tab="practice">
                   <span class="dash-tile-icon">📝</span>
                   <span class="dash-tile-title">Past Papers</span>
                   <span class="dash-tile-sub">Full SQA exam bank</span>
                 </button>
-              </div>
-            </div>
-
-            <div class="dash-hub-section">
-              <p class="dash-hub-heading">🏆 Exam Prep &amp; Assignment</p>
-              <div class="dash-tile-grid">
                 <button type="button" class="dash-tile" data-tab="cases">
                   <span class="dash-tile-icon">🏢</span>
                   <span class="dash-tile-title">Case Studies</span>
@@ -7544,11 +7521,6 @@
                   <span class="dash-tile-icon">📋</span>
                   <span class="dash-tile-title">N5 Assignment</span>
                   <span class="dash-tile-sub">Marked examples &amp; guide</span>
-                </button>
-                <button type="button" class="dash-tile" id="btn-launch-mini-exam">
-                  <span class="dash-tile-icon">⏱️</span>
-                  <span class="dash-tile-title">10-Mark Sprint</span>
-                  <span class="dash-tile-sub">Fast timed exam check</span>
                 </button>
                 <button type="button" class="dash-tile" data-tab="mock">
                   <span class="dash-tile-icon">📄</span>
