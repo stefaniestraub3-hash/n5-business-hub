@@ -2907,3 +2907,320 @@ textarea:focus {
     padding: 8px 0 !important;
   }
 }
+
+/* =========================================================
+   REVISION LAB (BREAK-EVEN SIM, CALC GYM, GAP BUSTER,
+   MATCH-UP, FILL-THE-GAPS), A4 WORKSHEETS & DARK MODE
+   ========================================================= */
+.revlab-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--border);
+}
+
+.revlab-subtab-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface, #ffffff);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.revlab-subtab-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.breakeven-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.35fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.breakeven-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sim-slider-row {
+  background: var(--surface-alt, #f8fafc);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+
+.sim-slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.sim-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.breakeven-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.breakeven-kpi {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--surface-alt, #f8fafc);
+  border: 1.5px solid var(--border);
+}
+
+.breakeven-kpi strong {
+  display: block;
+  font-size: 17px;
+  line-height: 1.15;
+  color: var(--primary);
+}
+
+.breakeven-kpi span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.breakeven-svg-wrap {
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.calc-gym-skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.calc-skill-btn {
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface, #ffffff);
+  cursor: pointer;
+  color: var(--text);
+}
+
+.calc-skill-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-light, #f5f3ff);
+}
+
+.calc-mastery-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.calc-mastery-seg {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.calc-mastery-seg.filled {
+  background: #16a34a;
+}
+
+.matchup-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.9fr) 1.4fr;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-alt, #f8fafc);
+  border: 1.5px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.matchup-row.is-right {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.matchup-row.is-wrong {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.fillgap-sentence {
+  font-size: 16.5px;
+  line-height: 1.65;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-alt, #f8fafc);
+  border: 1.5px solid var(--border);
+  margin: 10px 0 12px 0;
+}
+
+.fillgap-blank {
+  display: inline-block;
+  min-width: 110px;
+  text-align: center;
+  padding: 1px 10px;
+  border-radius: 8px;
+  border-bottom: 2.5px dashed var(--primary);
+  background: rgba(124, 58, 237, 0.08);
+  font-weight: 800;
+  color: var(--primary);
+}
+
+/* PRINTABLE A4 LESSON WORKSHEET */
+.worksheet-write-line {
+  height: 24px;
+  border-bottom: 1px solid #94a3b8;
+  margin-top: 6px;
+}
+
+.worksheet-answer-key {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  font-size: 12.5px;
+  color: #14532d;
+}
+
+@media print {
+  body.printing-worksheet .app-shell {
+    display: none !important;
+  }
+  body.printing-worksheet #lesson-worksheet-modal {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.printing-worksheet .parents-report-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    padding: 4px 0 !important;
+  }
+}
+
+/* =========================================================
+   DARK MODE (LOW-GLARE ACCESSIBLE SLATE/NAVY)
+   ========================================================= */
+.app-shell.hub-dark {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  --text: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --surface: #1e293b;
+  --surface-alt: #0f172a;
+  --border: #334155;
+  --border-strong: #475569;
+  --primary-light: #1e1b4b;
+}
+
+.app-shell.hub-dark .top-bar,
+.app-shell.hub-dark .dashboard-overview,
+.app-shell.hub-dark .section-panel,
+.app-shell.hub-dark .question-card,
+.app-shell.hub-dark .side-card,
+.app-shell.hub-dark .stat-card,
+.app-shell.hub-dark .course-card,
+.app-shell.hub-dark .dash-stat-box,
+.app-shell.hub-dark .dash-tile,
+.app-shell.hub-dark .a11y-toolbar,
+.app-shell.hub-dark .mobile-dock,
+.app-shell.hub-dark .teacher-kpi-card,
+.app-shell.hub-dark .hw-matrix-card,
+.app-shell.hub-dark .pupil-inspector,
+.app-shell.hub-dark .answer-card,
+.app-shell.hub-dark .daily-mission-card,
+.app-shell.hub-dark .calc-skill-btn,
+.app-shell.hub-dark .sim-slider-row,
+.app-shell.hub-dark .breakeven-kpi,
+.app-shell.hub-dark .breakeven-svg-wrap,
+.app-shell.hub-dark .matchup-row,
+.app-shell.hub-dark .fillgap-sentence,
+.app-shell.hub-dark .quizzer-opt-btn,
+.app-shell.hub-dark .nav-tab:not(.active),
+.app-shell.hub-dark .teacher-subtab-btn:not(.active),
+.app-shell.hub-dark .revlab-subtab-btn:not(.active),
+.app-shell.hub-dark .btn-outline {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+.app-shell.hub-dark textarea,
+.app-shell.hub-dark input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.app-shell.hub-dark select {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+
+.app-shell.hub-dark .data-table th,
+.app-shell.hub-dark .hw-matrix-table th {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+
+.app-shell.hub-dark .data-table td,
+.app-shell.hub-dark .hw-matrix-table td {
+  border-color: #334155 !important;
+  color: #e2e8f0;
+}
+
+.app-shell.hub-dark .dash-dyslexia-card {
+  background: #134e4a !important;
+  border-color: #2dd4bf !important;
+}
+
+.app-shell.hub-dark .dash-dyslexia-card strong,
+.app-shell.hub-dark .dash-dyslexia-card p,
+.app-shell.hub-dark .dash-dyslexia-card span {
+  color: #f0fdfa !important;
+}
+
+.app-shell.hub-dark .pupil-notice-banner {
+  background: #422006 !important;
+  border-color: #f59e0b !important;
+}
+
+.app-shell.hub-dark .pupil-notice-banner strong,
+.app-shell.hub-dark .pupil-notice-banner div {
+  color: #fef3c7 !important;
+}
+
+@media (max-width: 768px) {
+  .breakeven-grid {
+    grid-template-columns: 1fr;
+  }
+  .breakeven-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .matchup-row {
+    grid-template-columns: 1fr;
+  }
+}
