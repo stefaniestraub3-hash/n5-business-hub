@@ -3125,19 +3125,60 @@ textarea:focus {
 }
 
 /* =========================================================
-   DARK MODE (LOW-GLARE ACCESSIBLE SLATE/NAVY)
+   DARK MODE (LOW-GLARE ACCESSIBLE SLATE/NAVY — FULL CONTRAST)
    ========================================================= */
+body:has(.app-shell.hub-dark) {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
 .app-shell.hub-dark {
   background-color: #0f172a;
   color: #f1f5f9;
+  --bg: #0f172a;
   --text: #f1f5f9;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --surface: #1e293b;
   --surface-alt: #0f172a;
+  --surface-tint: #1e1b4b;
   --border: #334155;
   --border-strong: #475569;
+  --primary: #a78bfa;
+  --primary-hover: #c4b5fd;
+  --primary-soft: #2e1065;
   --primary-light: #1e1b4b;
+  --success: #4ade80;
+  --success-bg: #064e3b;
+  --success-border: #34d399;
+  --warning: #fbbf24;
+  --warning-bg: #451a03;
+  --warning-border: #f59e0b;
+  --danger: #f87171;
+  --danger-bg: #450a0a;
+  --danger-border: #f87171;
+}
+
+.app-shell.hub-dark .btn-primary,
+.app-shell.hub-dark .a11y-pill.active,
+.app-shell.hub-dark .nav-tab.active,
+.app-shell.hub-dark .teacher-subtab-btn.active,
+.app-shell.hub-dark .revlab-subtab-btn.active {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%) !important;
+  color: #ffffff !important;
+  border-color: #8b5cf6 !important;
+}
+
+.app-shell.hub-dark .btn-success {
+  background: #15803d !important;
+  color: #ffffff !important;
+  border-color: #22c55e !important;
+}
+
+.app-shell.hub-dark .btn-soft {
+  background: #2e1065 !important;
+  color: #ede9fe !important;
+  border-color: #7c3aed !important;
 }
 
 .app-shell.hub-dark .top-bar,
@@ -3150,12 +3191,32 @@ textarea:focus {
 .app-shell.hub-dark .dash-stat-box,
 .app-shell.hub-dark .dash-tile,
 .app-shell.hub-dark .a11y-toolbar,
+.app-shell.hub-dark .a11y-pill:not(.active),
 .app-shell.hub-dark .mobile-dock,
 .app-shell.hub-dark .teacher-kpi-card,
 .app-shell.hub-dark .hw-matrix-card,
 .app-shell.hub-dark .pupil-inspector,
+.app-shell.hub-dark .inspector-stat-tile,
+.app-shell.hub-dark .inspector-toolbar,
+.app-shell.hub-dark .inspector-pill,
 .app-shell.hub-dark .answer-card,
+.app-shell.hub-dark .answer-reader-card,
+.app-shell.hub-dark .answer-question-box,
+.app-shell.hub-dark .answer-quote-box,
+.app-shell.hub-dark .answer-model-details,
+.app-shell.hub-dark .teacher-override-details,
+.app-shell.hub-dark .teacher-notice-bar,
+.app-shell.hub-dark .teacher-scroll-table,
+.app-shell.hub-dark .teacher-filter-pill,
 .app-shell.hub-dark .daily-mission-card,
+.app-shell.hub-dark .mission-task-btn,
+.app-shell.hub-dark .effort-badge,
+.app-shell.hub-dark .answer-scaffold-box,
+.app-shell.hub-dark .scaffold-chip,
+.app-shell.hub-dark .sqa-ref-table,
+.app-shell.hub-dark .flashcard-box,
+.app-shell.hub-dark .dyslexia-swatch-btn,
+.app-shell.hub-dark .answer-tools-row .btn-tool,
 .app-shell.hub-dark .calc-skill-btn,
 .app-shell.hub-dark .sim-slider-row,
 .app-shell.hub-dark .breakeven-kpi,
@@ -3166,10 +3227,20 @@ textarea:focus {
 .app-shell.hub-dark .nav-tab:not(.active),
 .app-shell.hub-dark .teacher-subtab-btn:not(.active),
 .app-shell.hub-dark .revlab-subtab-btn:not(.active),
-.app-shell.hub-dark .btn-outline {
+.app-shell.hub-dark .btn-outline,
+.app-shell.hub-dark .sec-pill,
+.app-shell.hub-dark .hw-matrix-table th:first-child,
+.app-shell.hub-dark .hw-matrix-table td:first-child {
   background: #1e293b !important;
   color: #f1f5f9 !important;
   border-color: #334155 !important;
+}
+
+.app-shell.hub-dark .mission-check,
+.app-shell.hub-dark .quizzer-progress-track,
+.app-shell.hub-dark .calc-mastery-seg {
+  background: #334155 !important;
+  color: #f1f5f9 !important;
 }
 
 .app-shell.hub-dark textarea,
@@ -3192,25 +3263,215 @@ textarea:focus {
   color: #e2e8f0;
 }
 
+/* Inline light/white/grey containers converted to dark slate (preserve colour swatch dots & printable sheets) */
+.app-shell.hub-dark [style*="background:#fff;"]:not([style*="border-radius:50%"]):not(.parents-report-sheet),
+.app-shell.hub-dark [style*="background:#ffffff"]:not([style*="border-radius:50%"]):not(.parents-report-sheet),
+.app-shell.hub-dark [style*="background: #ffffff"]:not([style*="border-radius:50%"]):not(.parents-report-sheet),
+.app-shell.hub-dark [style*="background:#f8fafc"]:not([style*="border-radius:50%"]):not(.parents-report-sheet),
+.app-shell.hub-dark [style*="background: #f8fafc"]:not([style*="border-radius:50%"]):not(.parents-report-sheet),
+.app-shell.hub-dark [style*="background:#f1f5f9"]:not([style*="border-radius:50%"]):not(.parents-report-sheet),
+.app-shell.hub-dark [style*="background: #f1f5f9"]:not([style*="border-radius:50%"]):not(.parents-report-sheet) {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+/* GREEN & TEAL BOXES (Dyslexia card, success feedback, marked green highlights, quizzer correct, gap buster) */
 .app-shell.hub-dark .dash-dyslexia-card {
-  background: #134e4a !important;
+  background: #0f3d3a !important;
   border-color: #2dd4bf !important;
+  color: #f0fdfa !important;
 }
 
 .app-shell.hub-dark .dash-dyslexia-card strong,
 .app-shell.hub-dark .dash-dyslexia-card p,
-.app-shell.hub-dark .dash-dyslexia-card span {
+.app-shell.hub-dark .dash-dyslexia-card > div > div > span {
   color: #f0fdfa !important;
 }
 
-.app-shell.hub-dark .pupil-notice-banner {
-  background: #422006 !important;
+.app-shell.hub-dark .dash-dyslexia-card button[data-hub-tint],
+.app-shell.hub-dark .dash-dyslexia-card label[for="input-dash-custom-tint"] {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #2dd4bf !important;
+}
+
+.app-shell.hub-dark .dash-dyslexia-card label[for="input-dash-custom-tint"] span {
+  color: #f1f5f9 !important;
+}
+
+.app-shell.hub-dark .dash-dyslexia-card .btn-outline {
+  background: #1e293b !important;
+  color: #5eead4 !important;
+  border-color: #2dd4bf !important;
+}
+
+.app-shell.hub-dark .mission-task-btn.done,
+.app-shell.hub-dark .most-improved-banner,
+.app-shell.hub-dark .quizzer-opt-btn.opt-correct,
+.app-shell.hub-dark .answer-points-box,
+.app-shell.hub-dark .matchup-row.is-right,
+.app-shell.hub-dark .worksheet-answer-key,
+.app-shell.hub-dark .dash-tile.tile-booster,
+.app-shell.hub-dark .cloud-status-pill.is-synced,
+.app-shell.hub-dark .hw-cell-full,
+.app-shell.hub-dark .answer-mark-pill.strong,
+.app-shell.hub-dark .sec-pill.has-cases,
+.app-shell.hub-dark .sec-pill.has-quizzer,
+.app-shell.hub-dark .badge-success,
+.app-shell.hub-dark [style*="background:#f0fdf4"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background: #f0fdf4"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#dcfce7"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background: #dcfce7"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#ecfdf5"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#d1fae5"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#f0fdfa"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#ccfbf1"]:not([style*="border-radius:50%"]) {
+  background: #064e3b !important;
+  color: #ecfdf5 !important;
+  border-color: #34d399 !important;
+}
+
+.app-shell.hub-dark [style*="background:#f0fdf4"] *,
+.app-shell.hub-dark [style*="background:#dcfce7"] *,
+.app-shell.hub-dark .answer-points-box *,
+.app-shell.hub-dark .most-improved-banner *,
+.app-shell.hub-dark .worksheet-answer-key * {
+  color: #ecfdf5 !important;
+}
+
+/* AMBER / YELLOW / ORANGE BOXES */
+.app-shell.hub-dark .pupil-notice-banner,
+.app-shell.hub-dark .pupil-notif-popup,
+.app-shell.hub-dark .weak-quiz-banner,
+.app-shell.hub-dark .answer-improve-box,
+.app-shell.hub-dark .live-banned-alert,
+.app-shell.hub-dark .live-banned-chip,
+.app-shell.hub-dark .effort-badge.earned,
+.app-shell.hub-dark .dash-tile.tile-weakest,
+.app-shell.hub-dark .pupil-notice-due,
+.app-shell.hub-dark .hw-cell-part,
+.app-shell.hub-dark .answer-mark-pill.mid,
+.app-shell.hub-dark .sec-pill.has-areas,
+.app-shell.hub-dark .cloud-status-pill.is-offline,
+.app-shell.hub-dark .badge-warning,
+.app-shell.hub-dark .reteach-alert-card,
+.app-shell.hub-dark [style*="background:#fffbeb"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#fef3c7"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#fef9c3"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#fff7ed"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#fefce8"]:not([style*="border-radius:50%"]) {
+  background: #451a03 !important;
+  color: #fef3c7 !important;
   border-color: #f59e0b !important;
 }
 
-.app-shell.hub-dark .pupil-notice-banner strong,
-.app-shell.hub-dark .pupil-notice-banner div {
+.app-shell.hub-dark .pupil-notice-banner *,
+.app-shell.hub-dark .pupil-notif-popup *,
+.app-shell.hub-dark .weak-quiz-banner *,
+.app-shell.hub-dark .answer-improve-box *,
+.app-shell.hub-dark [style*="background:#fffbeb"] *,
+.app-shell.hub-dark [style*="background:#fff7ed"] * {
   color: #fef3c7 !important;
+}
+
+/* RED / ROSE BOXES */
+.app-shell.hub-dark .quizzer-opt-btn.opt-wrong,
+.app-shell.hub-dark .matchup-row.is-wrong,
+.app-shell.hub-dark .pupil-notice-due.urgent,
+.app-shell.hub-dark .focus-chip,
+.app-shell.hub-dark .hw-cell-miss,
+.app-shell.hub-dark .answer-mark-pill.low,
+.app-shell.hub-dark .badge-danger,
+.app-shell.hub-dark [style*="background:#fef2f2"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#fee2e2"]:not([style*="border-radius:50%"]) {
+  background: #450a0a !important;
+  color: #fee2e2 !important;
+  border-color: #f87171 !important;
+}
+
+.app-shell.hub-dark [style*="background:#fef2f2"] *,
+.app-shell.hub-dark [style*="background:#fee2e2"] * {
+  color: #fee2e2 !important;
+}
+
+/* PURPLE / INDIGO / BLUE PASTEL BOXES */
+.app-shell.hub-dark .sqa-spec-box,
+.app-shell.hub-dark .teacher-comment-banner,
+.app-shell.hub-dark .dash-tile.tile-quizzer,
+.app-shell.hub-dark .dash-tile.tile-primary,
+.app-shell.hub-dark .sec-pill.has-work,
+.app-shell.hub-dark .cloud-status-pill.is-pending,
+.app-shell.hub-dark .badge-primary,
+.app-shell.hub-dark [style*="background:#f5f3ff"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#ede9fe"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#faf5ff"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#eff6ff"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#dbeafe"]:not([style*="border-radius:50%"]),
+.app-shell.hub-dark [style*="background:#eef2ff"]:not([style*="border-radius:50%"]) {
+  background: #1e1b4b !important;
+  color: #ede9fe !important;
+  border-color: #818cf8 !important;
+}
+
+.app-shell.hub-dark .teacher-comment-banner *,
+.app-shell.hub-dark .sqa-spec-box * {
+  color: #ede9fe !important;
+}
+
+/* INLINE DARK TEXT COLOURS LIFTED FOR HIGH CONTRAST ON DARK BACKGROUNDS */
+.app-shell.hub-dark [style*="color:#0f172a"],
+.app-shell.hub-dark [style*="color:#1e293b"],
+.app-shell.hub-dark [style*="color:#334155"],
+.app-shell.hub-dark [style*="color:#475569"],
+.app-shell.hub-dark [style*="color:#64748b"] {
+  color: #e2e8f0 !important;
+}
+
+.app-shell.hub-dark [style*="color:#14532d"],
+.app-shell.hub-dark [style*="color:#166534"],
+.app-shell.hub-dark [style*="color:#15803d"],
+.app-shell.hub-dark [style*="color:#065f46"],
+.app-shell.hub-dark [style*="color:#0f766e"],
+.app-shell.hub-dark [style*="color:#115e59"],
+.app-shell.hub-dark [style*="color:#134e4a"] {
+  color: #86efac !important;
+}
+
+.app-shell.hub-dark [style*="color:#78350f"],
+.app-shell.hub-dark [style*="color:#92400e"],
+.app-shell.hub-dark [style*="color:#b45309"],
+.app-shell.hub-dark [style*="color:#9a3412"] {
+  color: #fde68a !important;
+}
+
+.app-shell.hub-dark [style*="color:#7f1d1d"],
+.app-shell.hub-dark [style*="color:#991b1b"],
+.app-shell.hub-dark [style*="color:#b91c1c"] {
+  color: #fca5a5 !important;
+}
+
+.app-shell.hub-dark [style*="color:#2e1065"],
+.app-shell.hub-dark [style*="color:#3b0764"],
+.app-shell.hub-dark [style*="color:#4c1d95"],
+.app-shell.hub-dark [style*="color:#5b21b6"],
+.app-shell.hub-dark [style*="color:#6d28d9"],
+.app-shell.hub-dark [style*="color:#7c3aed"],
+.app-shell.hub-dark [style*="color:#4338ca"] {
+  color: #c4b5fd !important;
+}
+
+.app-shell.hub-dark .breakeven-svg-wrap svg text {
+  fill: #e2e8f0;
+}
+
+/* Keep printable A4 sheets crisp dark ink on white paper */
+.app-shell.hub-dark .parents-report-sheet {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+.app-shell.hub-dark .parents-report-sheet * {
+  color: inherit;
 }
 
 @media (max-width: 768px) {
