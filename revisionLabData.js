@@ -200,16 +200,16 @@
       id: "gb-n5-2",
       topic: "Understanding Business",
       lessonTitle: "Sectors of the economy",
-      trapTitle: "Public Sector vs Public Limited Company",
+      trapTitle: "Private vs Public vs Third Sector",
       q: "A local council leisure centre is funded by taxation and provides services to the community. Which sector is it in?",
       options: [
         "Public sector",
-        "Private sector (PLC)",
+        "Private sector (Ltd)",
         "Third sector (Charity)",
         "Secondary sector"
       ],
       correct: 0,
-      examinerNote: "Common SQA exam trap! Pupils confuse 'Public Limited Company (PLC)' (Private Sector, owned by shareholders) with the 'Public Sector' (owned/funded by government/taxpayers)."
+      examinerNote: "Common SQA N5 exam trap! Public sector organisations (NHS, councils, state schools) are owned/funded by government through taxation. Private sector (Sole Trader, Partnership, Private Ltd) aims for profit; Third sector (Charities, Social Enterprises) helps a social cause."
     },
     {
       id: "gb-n5-3",
@@ -236,7 +236,7 @@
         "Desk (secondary) research — already collected for another purpose",
         "Field (primary) research — gathered firsthand by the business",
         "Focus group qualitative research",
-        "Test marketing"
+        "Personal interview research"
       ],
       correct: 0,
       examinerNote: "Pupils often think 'buying' data makes it primary/field research. If the data already existed (government stats, Mintel reports, competitor websites), it is ALWAYS Desk (secondary) research."
@@ -245,16 +245,16 @@
       id: "gb-n5-5",
       topic: "Management of Marketing",
       lessonTitle: "Price",
-      trapTitle: "Penetration vs Skimming Pricing",
-      q: "A new gaming console launches at a very high price to maximise profit from eager early buyers before rivals copy it. Which pricing strategy is this?",
+      trapTitle: "Factors When Setting Price (N5)",
+      q: "Why must a small business check BOTH its production costs and competitors' prices before deciding its selling price?",
       options: [
-        "Price skimming",
-        "Penetration pricing",
-        "Destroyer pricing",
-        "Promotional pricing"
+        "To ensure every sale covers costs for a profit while staying competitive enough to keep customers",
+        "Because the government sets the same price for all private businesses",
+        "So it can ignore customer demand completely",
+        "To guarantee it never needs to advertise"
       ],
       correct: 0,
-      examinerNote: "SQA reports highlight frequent mix-ups: Skimming = start HIGH (innovative/unique product); Penetration = start LOW to break into a crowded market and build market share."
+      examinerNote: "SQA N5 Course Reports note pupils lose marks by writing only 'make it cheaper'. Always link price factors (costs, competitors' prices, demand, quality/brand image, PLC stage) to profit and customer retention."
     },
     {
       id: "gb-n5-6",
@@ -266,7 +266,7 @@
         "Batch production",
         "Job production",
         "Flow production",
-        "Just-in-time production"
+        "Quality control"
       ],
       correct: 0,
       examinerNote: "Job = one-off custom item (e.g. wedding dress); Batch = groups of identical items made together before switching; Flow = continuous 24/7 mass production of standardised items."
@@ -364,23 +364,23 @@
   ];
 
   const N5_FILL_GAPS = [
-    { id: "fg-n5-1", topic: "Understanding Business", before: "A ", after: " is owned and controlled by one person who keeps all profits but has unlimited liability.", answer: "sole trader", choices: ["sole trader", "private limited company", "social enterprise", "franchise"], explanation: "Sole traders have 1 owner, keep all profits, and carry unlimited liability." },
+    { id: "fg-n5-1", topic: "Understanding Business", before: "A ", after: " is owned and controlled by one person who keeps all profits but has unlimited liability.", answer: "sole trader", choices: ["sole trader", "private limited company", "social enterprise", "partnership"], explanation: "Sole traders have 1 owner, keep all profits, and carry unlimited liability." },
     { id: "fg-n5-2", topic: "Understanding Business", before: "The ", after: " sector consists of charities and social enterprises aiming to benefit society rather than pay shareholders.", answer: "third", choices: ["third", "public", "private", "primary"], explanation: "Third sector organisations (charities, voluntary groups, social enterprises) reinvest surpluses into social causes." },
     { id: "fg-n5-3", topic: "Understanding Business", before: "In PESTEC, a rise in UK interest rates or inflation is an ", after: " external factor.", answer: "Economic", choices: ["Economic", "Political", "Social", "Technological"], explanation: "Interest rates, inflation, unemployment, and exchange rates are Economic external factors." },
-    { id: "fg-n5-4", topic: "Understanding Business", before: "A ", after: " is any individual or group with an interest in the activities and success of a business.", answer: "stakeholder", choices: ["stakeholder", "competitor", "entrepreneur", "regulator"], explanation: "Stakeholders include owners, employees, customers, suppliers, banks, and the local community." },
-    { id: "fg-n5-5", topic: "Management of Marketing", before: "Splitting a large market into smaller groups of customers with similar needs (e.g. age or income) is called market ", after: ".", answer: "segmentation", choices: ["segmentation", "penetration", "distribution", "skimming"], explanation: "Market segmentation helps businesses target the right marketing mix to specific customer groups." },
-    { id: "fg-n5-6", topic: "Management of Marketing", before: "Setting a low initial price to attract customers quickly in a competitive market is called ", after: " pricing.", answer: "penetration", choices: ["penetration", "skimming", "prestige", "cost-plus"], explanation: "Penetration pricing enters low to gain market share quickly before raising prices later." },
+    { id: "fg-n5-4", topic: "Understanding Business", before: "A ", after: " is any individual or group with an interest in the activities and success of a business.", answer: "stakeholder", choices: ["stakeholder", "competitor", "entrepreneur", "supplier"], explanation: "Stakeholders include owners, employees, customers, suppliers, banks, and the local community." },
+    { id: "fg-n5-5", topic: "Management of Marketing", before: "Splitting a large market into smaller groups of customers with similar needs (e.g. age or income) is called market ", after: ".", answer: "segmentation", choices: ["segmentation", "research", "distribution", "branding"], explanation: "Market segmentation helps businesses target the right marketing mix to specific customer groups." },
+    { id: "fg-n5-6", topic: "Management of Marketing", before: "Using a unique name, logo, and design so customers instantly recognise a product and build loyalty is called ", after: ".", answer: "branding", choices: ["branding", "distribution", "segmentation", "understocking"], explanation: "Strong branding differentiates a product from competitors, builds customer loyalty, and supports higher selling prices." },
     { id: "fg-n5-7", topic: "Management of Marketing", before: "Gathering brand-new data directly from customers via surveys or focus groups is ", after: " research.", answer: "field", choices: ["field", "desk", "secondary", "published"], explanation: "Field (primary) research is newly gathered firsthand, making it up to date and specific." },
-    { id: "fg-n5-8", topic: "Management of Marketing", before: "During the ", after: " stage of the Product Life Cycle, sales fall and the business may use an extension strategy.", answer: "decline", choices: ["decline", "introduction", "growth", "research"], explanation: "Extension strategies (new flavours, rebranding, new markets) aim to revive sales before or during decline." },
+    { id: "fg-n5-8", topic: "Management of Marketing", before: "During the ", after: " stage of the Product Life Cycle, sales fall because the product is outdated or replaced by newer rivals.", answer: "decline", choices: ["decline", "introduction", "growth", "research"], explanation: "The 5 SQA N5 Product Life Cycle stages are R&D, Introduction, Growth, Maturity, and Decline." },
     { id: "fg-n5-9", topic: "Management of Operations", before: "Making a single, unique, custom-built product to a customer's exact design is ", after: " production.", answer: "job", choices: ["job", "batch", "flow", "mass"], explanation: "Job production produces one-off bespoke items using highly skilled labour." },
     { id: "fg-n5-10", topic: "Management of Operations", before: "Checking products at every single stage of production to prevent faults occurring is called quality ", after: ".", answer: "assurance", choices: ["assurance", "control", "sampling", "inspection"], explanation: "Quality assurance builds quality into every stage, reducing waste compared with end-of-line quality control." },
     { id: "fg-n5-11", topic: "Management of Operations", before: "Holding too much inventory increases ", after: " costs and ties up cash flow.", answer: "storage", choices: ["storage", "recruitment", "advertising", "dividend"], explanation: "Over-stocking increases warehousing, insurance, security, and wastage costs." },
-    { id: "fg-n5-12", topic: "Management of Operations", before: "Using computerised machinery on a factory assembly line is an example of ", after: " in operations.", answer: "automation", choices: ["automation", "outsourcing", "desk research", "induction"], explanation: "Automation and robotics speed up flow production and improve consistency." },
-    { id: "fg-n5-13", topic: "Management of People", before: "Training given to a brand-new employee on their first days to introduce company rules and colleagues is ", after: " training.", answer: "induction", choices: ["induction", "off-the-job", "redundancy", "appraisal"], explanation: "Induction training helps new staff settle in safely and learn workplace procedures." },
+    { id: "fg-n5-12", topic: "Management of Operations", before: "Using computerised machinery on a factory assembly line is an example of ", after: " in operations.", answer: "automation", choices: ["automation", "overstocking", "desk research", "induction"], explanation: "Automation and robotics speed up flow production and improve consistency." },
+    { id: "fg-n5-13", topic: "Management of People", before: "Training given to a brand-new employee on their first days to introduce company rules and colleagues is ", after: " training.", answer: "induction", choices: ["induction", "off-the-job", "redundancy", "on-the-job"], explanation: "Induction training helps new staff settle in safely and learn workplace procedures." },
     { id: "fg-n5-14", topic: "Management of People", before: "Paying staff a percentage of the value of each sale they make is called ", after: ".", answer: "commission", choices: ["commission", "time rate", "salary", "overtime"], explanation: "Commission rewards sales staff directly for each sale achieved, boosting sales motivation." },
     { id: "fg-n5-15", topic: "Management of People", before: "A ", after: " outlines the duties, responsibilities, hours, and location of a job vacancy.", answer: "job description", choices: ["job description", "person specification", "CV", "reference"], explanation: "The job description describes the role itself; the person specification describes the ideal candidate." },
-    { id: "fg-n5-16", topic: "Management of People", before: "The ", after: " Act 2010 protects employees against unlawful discrimination at work.", answer: "Equality", choices: ["Equality", "Companies", "Consumer Rights", "Competition"], explanation: "The Equality Act 2010 protects 9 protected characteristics including age, disability, sex, and race." },
-    { id: "fg-n5-17", topic: "Management of Finance", before: "A ", after: " is a short-term source of finance allowing a business to spend more than is currently in its bank account.", answer: "bank overdraft", choices: ["bank overdraft", "mortgage", "share issue", "grant"], explanation: "Overdrafts help cover short-term cash deficits, though interest rates can be high." },
+    { id: "fg-n5-16", topic: "Management of People", before: "The ", after: " Act 2010 protects employees against unlawful discrimination at work.", answer: "Equality", choices: ["Equality", "Companies", "Consumer Rights", "Health and Safety"], explanation: "The Equality Act 2010 protects 9 protected characteristics including age, disability, sex, and race." },
+    { id: "fg-n5-17", topic: "Management of Finance", before: "A ", after: " is a short-term source of finance allowing a business to spend more than is currently in its bank account.", answer: "bank overdraft", choices: ["bank overdraft", "mortgage", "hire purchase", "grant"], explanation: "Overdrafts help cover short-term cash deficits, though interest rates can be high." },
     { id: "fg-n5-18", topic: "Management of Finance", before: "At the ", after: " point, Total Revenue is exactly equal to Total Costs so the business makes neither a profit nor a loss.", answer: "break-even", choices: ["break-even", "margin of safety", "gross profit", "closing balance"], explanation: "Break-even is the exact output where Total Revenue = Total Costs (Profit = £0)." },
     { id: "fg-n5-19", topic: "Management of Finance", before: "In an Income Statement, Sales Revenue minus Cost of Sales equals ", after: ".", answer: "Gross Profit", choices: ["Gross Profit", "Profit for the Year", "Opening Balance", "Total Expenses"], explanation: "Gross Profit = Sales Revenue − Cost of Sales; then subtract Expenses to get Profit for the Year." },
     { id: "fg-n5-20", topic: "Management of Finance", before: "A ", after: " is money awarded by the government or Scottish Enterprise that does not need to be repaid.", answer: "grant", choices: ["grant", "bank loan", "hire purchase", "trade credit"], explanation: "Grants do not have to be repaid or carry interest, though businesses must meet strict criteria." }

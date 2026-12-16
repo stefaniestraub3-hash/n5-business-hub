@@ -326,7 +326,7 @@ window.N5_HUB_DATA = {
         "title": "Private Limited Companies & Business Organisations — N5 Business Management",
         "channel": "Your Business Tutor (SQA N5)",
         "duration": "14:20",
-        "summary": "Compares ownership, control, liability, and sources of finance across sole traders, partnerships, private limited companies (Ltd), franchises, social enterprises and charities."
+        "summary": "Compares ownership, control, liability, and sources of finance across sole traders, partnerships, private limited companies (Ltd), social enterprises and charities."
       }
     },
     {
@@ -885,7 +885,6 @@ window.N5_HUB_DATA = {
       },
       "terms": [
         "brand",
-        "extension strategy",
         "packaging",
         "product life cycle",
         "USP"
@@ -894,10 +893,6 @@ window.N5_HUB_DATA = {
         {
           "term": "brand",
           "definition": "A name, symbol, design or other identity that distinguishes a product or organisation from competitors."
-        },
-        {
-          "term": "extension strategy",
-          "definition": "An action designed to extend a product's sales life, such as updating packaging, adding features or entering new markets."
         },
         {
           "term": "packaging",
@@ -916,12 +911,11 @@ window.N5_HUB_DATA = {
         "The product element of marketing covers what is being sold, including design, features, quality, branding and packaging.",
         "A brand gives a product a recognisable identity. Strong branding can encourage loyalty, distinguish a product from competitors and sometimes allow a higher price.",
         "The examinable product life cycle covers research and development (before sales begin), introduction, growth, maturity and decline. Sales patterns and suitable marketing decisions can change at each stage.",
-        "Extension strategies, such as changing packaging, adding features or finding a new market, try to keep a mature product selling for longer. Packaging also protects, informs and promotes the product.",
+        "Packaging also protects, informs and promotes the product.",
         "Branding helps identification and loyalty.",
         "Life-cycle stages are research and development, introduction, growth, maturity and decline.",
-        "Extension strategies aim to prolong sales; packaging protects, informs and promotes.",
         "Product decisions cover design, features, quality, packaging and branding. Branding distinguishes products and can encourage loyalty; packaging protects, informs and promotes.",
-        "The product life cycle includes research and development, introduction, growth, maturity and decline. Introduction may require awareness-building promotion; growth sees rising sales; maturity brings stable sales and competition; decline sees falling demand. Extension strategies such as redesigning packaging or finding new markets try to extend sales.",
+        "The product life cycle includes research and development, introduction, growth, maturity and decline. Introduction may require awareness-building promotion; growth sees rising sales; maturity brings stable sales and competition; decline sees falling demand.",
         "Product development may meet changing wants and increase sales but requires research, testing and launch costs, with a risk of failure.",
         "The examinable product-life-cycle stages are research and development, introduction, growth, maturity and decline. Do not treat saturation as a separate mandatory stage. Explain how sales and promotional needs can change across the stages.",
         "Branding helps customers recognise a product and may encourage loyalty, but establishing a brand requires spending. Product development can meet changing customer needs but may fail to recover research and launch costs."
@@ -957,66 +951,61 @@ window.N5_HUB_DATA = {
         "title": "Product Development & Life Cycle — N5 Business Management",
         "channel": "Your Business Tutor (SQA N5)",
         "duration": "10:12",
-        "summary": "Covers branding, USP, product portfolio, stages of the Product Life Cycle (Development, Introduction, Growth, Maturity, Decline) and extension strategies."
+        "summary": "Covers branding, USP, product portfolio, stages of the Product Life Cycle (Development, Introduction, Growth, Maturity, Decline) and the role of branding."
       }
     },
     {
       "topic": "Management of Marketing",
       "title": "Price",
-      "overview": "Pricing affects sales, image, competitiveness and profit.",
+      "overview": "Businesses must carefully consider internal and external factors when setting the selling price of their goods or services so they cover costs and stay competitive.",
       "extras": {
         "benefits": [
-          "Penetration pricing can attract customers to a new product quickly.",
-          "Skimming may recover development costs from customers willing to pay a high initial price."
+          "Checking production costs ensures every item sold covers expenses and generates a profit.",
+          "Considering competitors prices and brand image helps keep customers loyal while protecting sales revenue."
         ],
         "limitations": [
-          "Low prices can reduce profit per unit or start price competition.",
-          "High prices may discourage price-sensitive customers and reduce sales volume."
+          "Setting prices too low can squeeze profit margins and make it hard to cover rising costs.",
+          "Setting prices too high without strong brand quality can drive price-sensitive customers to competitors."
         ],
         "examFocus": "Use production costs, competitors, demand, product image and objectives to justify pricing."
       },
       "terms": [
-        "competitive pricing",
-        "cost-plus",
-        "penetration",
-        "price skimming",
-        "promotional pricing"
+        "cost of production",
+        "competitors’ prices",
+        "customer demand",
+        "brand image",
+        "profit margin"
       ],
       "definitions": [
         {
-          "term": "competitive pricing",
-          "definition": "Setting a price with reference to prices charged by rival businesses."
+          "term": "cost of production",
+          "definition": "The expenses involved in making or buying a product (materials, wages, overheads) that the selling price must cover to earn a profit."
         },
         {
-          "term": "cost-plus",
-          "definition": "Cost-plus pricing: adding a profit mark-up to the cost of producing or buying a product."
+          "term": "competitors’ prices",
+          "definition": "The prices charged by rival businesses for similar products, which influence how much customers are willing to pay."
         },
         {
-          "term": "penetration",
-          "definition": "Penetration pricing: setting a low initial price to attract customers and gain market share."
+          "term": "customer demand",
+          "definition": "How strongly customers want a product — high demand allows a higher selling price, while low demand may require lower prices."
         },
         {
-          "term": "price skimming",
-          "definition": "Setting a high initial price for a new or distinctive product, often lowering it as competition increases."
+          "term": "brand image",
+          "definition": "How customers perceive the quality and status of a brand; a strong luxury image supports higher selling prices."
         },
         {
-          "term": "promotional pricing",
-          "definition": "Temporarily reducing a price to encourage purchases or increase sales."
+          "term": "profit margin",
+          "definition": "The difference between the selling price of a product and the cost of producing or buying it."
         }
       ],
       "points": [
-        "Price is the amount charged to customers and affects demand, sales revenue, image and profit. The best method depends on the product, competition and business objectives.",
-        "Cost-plus pricing adds a profit mark-up to the cost. Competitive pricing sets price with rivals in mind. Penetration pricing uses a low introductory price to gain customers or market share.",
-        "Price skimming uses a high initial price, often for a new or distinctive product, then may lower it later. Promotional pricing temporarily reduces price to encourage sales.",
-        "A pricing decision has consequences: lowering price may increase demand but reduce profit per item; a high price may create a premium image but discourage some customers.",
-        "Penetration uses a low launch price; skimming starts high.",
-        "Competitive pricing considers rivals; cost-plus adds a margin to cost.",
-        "Choice depends on objectives, market and product.",
-        "Price decisions depend on costs, competitors, customer incomes, demand, product image and objectives. Cost-plus adds a mark-up; competitive pricing refers to rivals; penetration pricing starts low; skimming starts high; promotional pricing temporarily cuts prices.",
-        "A low price can attract customers but reduce profit per unit; a high price can improve the premium image or margin but discourage price-sensitive buyers. Justify the method in the context of the organisation.",
-        "National 5 specifically requires factors considered when setting prices: production costs, competitors' prices, customer demand, product image and business objectives. Pricing strategies such as skimming and penetration can help explain these decisions but should not replace knowledge of the required factors."
+        "At National 5, businesses consider key factors when setting a price: production costs, competitors’ prices, level of customer demand, quality/brand image, and the stage of the product life cycle.",
+        "The selling price should normally cover total costs per unit so that the business earns a profit rather than making a loss.",
+        "Checking competitors’ prices helps a business stay competitive and avoid losing price-sensitive customers to cheaper rivals.",
+        "Products with a strong reputation for high quality or a well-known brand name can often be sold at a higher price.",
+        "If customer demand is high or the product is unique, a business can charge more; if demand is falling during decline, the business may lower prices to clear stock."
       ],
-      "example": "A new streaming service may use penetration pricing to build subscribers quickly.",
+      "example": "A local café checks ingredient costs and nearby cafés’ coffee prices before setting its latte price at £3.40.",
       "examTip": "Use the command word: identify/state = brief point; describe = factual detail; explain = point plus consequence; discuss = developed range/balance.",
       "check": [
         "Define one key pricing term.",
@@ -1027,19 +1016,19 @@ window.N5_HUB_DATA = {
         "Listing pricing terms without showing what they mean.",
         "Giving a vague effect without linking it to a business consequence."
       ],
-      "model": "Penetration pricing may attract customers to a new entrant and build market share.",
+      "model": "Considering competitors’ prices prevents a business from charging far more than rivals, helping retain customers and protect sales revenue.",
       "tasks": [
         {
-          "prompt": "Quick recall: define “competitive pricing” in your own words.",
-          "answer": "Setting a price with reference to prices charged by rival businesses."
+          "prompt": "Quick recall: name two key factors a business must consider when setting a selling price.",
+          "answer": "Production costs (covering expenses) and competitors’ prices (also accept customer demand, quality/brand image, or stage of product life cycle)."
         },
         {
-          "prompt": "Application: give one realistic business example of price.",
-          "answer": "A new streaming service may use penetration pricing to build subscribers quickly."
+          "prompt": "Application: give one realistic business example of setting a price.",
+          "answer": "A local café checks ingredient costs and nearby cafés’ coffee prices before setting its latte price at £3.40."
         },
         {
-          "prompt": "Mini exam task: explain one business effect connected to price.",
-          "answer": "Penetration pricing may attract customers to a new entrant and build market share."
+          "prompt": "Mini exam task: explain why a business must consider production costs when setting its price.",
+          "answer": "If the selling price is set below production costs, the business will make a loss on every item sold and may struggle to survive."
         }
       ],
       "video": {
@@ -1047,7 +1036,7 @@ window.N5_HUB_DATA = {
         "title": "Marketing Mix & Pricing — N5 Business Management",
         "channel": "Your Business Tutor (SQA N5)",
         "duration": "8:55",
-        "summary": "When and why businesses use high price, low price, price skimming, market penetration, promotional pricing, destroyer pricing and cost-plus pricing."
+        "summary": "Explains the key SQA National 5 factors a business considers when setting price: costs, competition, demand, quality/brand image, and the product life cycle."
       }
     },
     {
@@ -1516,7 +1505,7 @@ window.N5_HUB_DATA = {
         "title": "Inventory Management — N5 Business Management",
         "channel": "Your Business Tutor (SQA N5)",
         "duration": "10:25",
-        "summary": "Explains maximum, minimum and re-order stock levels, the risks of overstocking vs understocking, and Just-in-Time (JIT) production."
+        "summary": "Explains maximum, minimum (buffer) and re-order stock levels, lead time, and the risks of overstocking vs understocking."
       }
     },
     {
@@ -1624,17 +1613,13 @@ window.N5_HUB_DATA = {
         "examFocus": "Distinguish quality control, quality assurance and quality inputs with a business example."
       },
       "terms": [
-        "benchmarking",
         "quality assurance",
         "quality control",
         "quality inputs",
-        "quality standards"
+        "quality standards",
+        "staff training"
       ],
       "definitions": [
-        {
-          "term": "benchmarking",
-          "definition": "Comparing an organisation's processes or performance with another organisation or recognised standard to identify improvements."
-        },
         {
           "term": "quality assurance",
           "definition": "Preventing defects by checking and improving processes throughout production, with responsibility for quality shared across staff."
@@ -1650,6 +1635,10 @@ window.N5_HUB_DATA = {
         {
           "term": "quality standards",
           "definition": "Agreed requirements that a product or service should meet consistently."
+        },
+        {
+          "term": "staff training",
+          "definition": "Teaching employees the skills and standards needed to produce consistent, fault-free goods and customer service."
         }
       ],
       "points": [
@@ -1678,8 +1667,8 @@ window.N5_HUB_DATA = {
       "model": "Quality assurance can reduce defects, lowering returns and replacement costs.",
       "tasks": [
         {
-          "prompt": "Quick recall: define “benchmarking” in your own words.",
-          "answer": "Comparing an organisation's processes or performance with another organisation or recognised standard to identify improvements."
+          "prompt": "Quick recall: define “quality assurance” in your own words.",
+          "answer": "Preventing defects by checking quality at every stage of production rather than only at the end."
         },
         {
           "prompt": "Application: give one realistic business example of quality.",
@@ -1695,7 +1684,7 @@ window.N5_HUB_DATA = {
         "title": "Methods of Quality — N5 Business Management",
         "channel": "Your Business Tutor (SQA N5)",
         "duration": "9:18",
-        "summary": "How high-quality raw materials, staff training, Quality Control (end inspection), Quality Assurance (every stage), mystery shoppers and benchmarking ensure quality."
+        "summary": "How high-quality raw materials, staff training, Quality Control (end inspection), Quality Assurance (checks at every stage), and Quality Inputs ensure consistent standards."
       }
     },
     {
@@ -5896,7 +5885,7 @@ window.N5_HUB_DATA = {
         "Personal savings / owner's capital — using the owner's own money to fund the business.",
         "Sale of assets — selling unwanted equipment, vehicles, or property to raise cash."
       ],
-      "markingRule": "Award 1 mark for each distinct external source of finance valid for a private limited company, up to 3 marks. Do not credit selling shares on the Stock Exchange (PLC only) or retained profit (internal).",
+      "markingRule": "Award 1 mark for each distinct external source of finance valid for a private limited company, up to 3 marks. Do not credit selling shares on the Stock Exchange (not allowed for Private Ltd) or retained profit (internal).",
       "solution": "Any three from:\n• Bank loan (1)\n• Bank overdraft (1)\n• Government grant (1)\n• Issuing shares privately (1)\n• Hire purchase / leasing (1)\n• Trade credit (1)",
       "paperUrl": "https://www.sqa.org.uk/pastpapers/papers/papers/2024/N5_Business-Management_QP_2024.pdf",
       "markingUrl": "https://www.sqa.org.uk/pastpapers/papers/instructions/2024/mi_N5_Business-Management_mi_2024.pdf"
@@ -5969,18 +5958,16 @@ window.N5_HUB_DATA = {
         "describe"
       ],
       "primaryCommand": "describe",
-      "text": "Describe three extension strategies a business could use to prevent a product entering the decline stage of the product life cycle.",
-      "hint": "Think about changing Product, Price, Place or Promotion to boost sales in maturity.",
+      "text": "Describe three stages of the product life cycle (Introduction, Growth, Maturity, or Decline).",
+      "hint": "Describe what happens to sales, costs, or competition in three different stages of the product life cycle.",
       "acceptedPoints": [
-        "Modify or improve the product (e.g. new flavours, new features, or limited-edition versions)",
-        "Update or redesign the packaging to make it look fresh or more eco-friendly",
-        "Reduce the price or use short-term price cuts to attract price-sensitive buyers",
-        "Launch a new advertising campaign or sales promotion to renew customer interest",
-        "Sell in new distribution channels (e.g. launching an online store or exporting abroad)",
-        "Target a new market segment or advertise a new use for the product"
+        "Introduction: the new product is launched onto the market with low sales and high advertising/launch costs",
+        "Growth: sales rise rapidly as customers become aware of the product and profits begin to increase",
+        "Maturity: sales reach their highest peak, market saturation occurs, and competition becomes intense",
+        "Decline: sales fall steadily as the product becomes outdated or replaced by newer competing products"
       ],
-      "markingRule": "Award 1 mark for each distinct extension strategy accurately described, up to 3 marks.",
-      "solution": "• Launch new variations, flavours or updated features of the product to attract existing and new customers. (1)\n• Redesign the product packaging so it stands out on shelves or appeals to a new target market. (1)\n• Begin selling the product through new distribution channels such as e-commerce or overseas markets. (1)",
+      "markingRule": "Award 1 mark for each valid described stage of the product life cycle, up to 3 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 3 marks):\n• Introduction: the new product is launched onto the market with low sales and high advertising and promotion costs. (1 mark)\n• Growth: sales rise rapidly as more customers become aware of the product and profits begin to grow. (1 mark)\n• Maturity: sales reach their highest peak while competition from rival products becomes intense. (1 mark)\n(Also accept Decline: sales fall as the product becomes outdated or customer tastes change.)",
       "paperUrl": "https://www.sqa.org.uk/pastpapers/papers/papers/2024/N5_Business-Management_QP_2024.pdf",
       "markingUrl": "https://www.sqa.org.uk/pastpapers/papers/instructions/2024/mi_N5_Business-Management_mi_2024.pdf"
     },
@@ -6102,15 +6089,16 @@ window.N5_HUB_DATA = {
         "explain"
       ],
       "primaryCommand": "explain",
-      "text": "Explain the drawbacks to a manufacturing business of using Just-in-Time (JIT) inventory control.",
-      "hint": "What happens if a supplier is late, if demand suddenly spikes, or if the business orders tiny quantities?",
+      "text": "Explain the drawbacks to a small manufacturing business of understocking raw materials.",
+      "hint": "Explain what happens to production, customer orders, and reputation if the business runs out of raw materials.",
       "acceptedPoints": [
-        "If a supplier delivery is delayed, there is no buffer stock held, which means production stops and customer orders cannot be met on time",
-        "The business orders in smaller quantities as needed rather than in bulk, which means it may lose out on bulk-buying discounts and face higher delivery charges",
-        "If there is a sudden unexpected surge in customer demand, the business has no extra inventory ready, leading to lost sales to competitors"
+        "If the business runs out of raw materials, production will halt and staff/machinery will stand idle, wasting wages and reducing output",
+        "Customer orders cannot be fulfilled on time, which leads to cancelled orders and lost sales revenue to competitors",
+        "Repeated delays disappoint customers and damage the businesss brand reputation, reducing repeat custom",
+        "The business may have to place urgent last-minute orders at higher prices or pay extra delivery fees, increasing costs"
       ],
-      "markingRule": "Award 1 mark for each developed drawback of JIT linked to a business consequence, up to 3 marks.",
-      "solution": "• Because no buffer stock is kept, any delay from a supplier means production halts and customer orders are delayed. (1)\n• Raw materials are ordered in small frequent deliveries rather than large batches, which means the business misses out on bulk-buying discounts and pays more for transport. (1)\n• The business cannot respond immediately to a sudden rise in demand, leading to missed sales and unhappy customers. (1)",
+      "markingRule": "Award 1 mark per explained drawback with clear business impact, up to 3 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 3 marks):\n• If raw materials run out, production halts while staff and machinery stand idle, wasting wages and lowering output. (1 mark)\n• Customer orders are delayed or cancelled, causing lost sales revenue as shoppers switch to competitors. (1 mark)\n• Failing to meet delivery promises damages the businesss reputation, leading to fewer repeat customers. (1 mark)",
       "paperUrl": "https://www.sqa.org.uk/pastpapers/papers/papers/2024/N5_Business-Management_QP_2024.pdf",
       "markingUrl": "https://www.sqa.org.uk/pastpapers/papers/instructions/2024/mi_N5_Business-Management_mi_2024.pdf"
     },
@@ -6205,15 +6193,16 @@ window.N5_HUB_DATA = {
         "justify"
       ],
       "primaryCommand": "identify + justify",
-      "text": "Identify one suitable pricing strategy for a brand-new streaming service entering a crowded market, and justify your choice. (3 marks: 1 for identify, 2 for justify)",
-      "hint": "Clearly write 'Identify:' first, then write two distinct 'Justify:' reasons with their impact.",
+      "text": "Identify one factor a small café must consider when setting the selling price of its meals, and explain why it is important. (3 marks: 1 for identify, 2 for explain)",
+      "hint": "Identify a real N5 pricing factor (production costs, competitors prices, customer demand, or quality/brand image) and explain its impact on profit or sales.",
       "acceptedPoints": [
-        "Identify: Market penetration pricing (or promotional / low pricing)",
-        "Justify 1: Charging a lower price than established rivals attracts customers to switch away from competitors, which helps build market share quickly",
-        "Justify 2: Once customers subscribe and get used to the platform, the price can be raised to normal levels, generating long-term recurring revenue"
+        "Identify: Production costs (cost of ingredients, wages, and overheads)",
+        "Explain: The selling price must be set higher than total unit costs so that the café covers its expenses and earns a profit on each meal sold",
+        "Explain (development): If prices fail to cover rising ingredient or energy costs, the café will make a loss and struggle to survive",
+        "Alternative Identify: Competitors prices — Explain: Checking nearby cafés ensures the café does not overcharge and lose price-sensitive customers to cheaper rivals"
       ],
-      "markingRule": "Award 1 mark for identifying penetration pricing (or promotional pricing), and up to 2 marks for valid justifications linked to entering a competitive market.",
-      "solution": "• Identify: Market penetration pricing. (1)\n• Justify 1: Setting a lower initial price than rival streaming platforms entices customers to try the service, which rapidly builds market share. (1)\n• Justify 2: Once a loyal subscriber base is established, the monthly fee can be increased to boost profit margins. (1)",
+      "markingRule": "Award 1 mark for identifying a valid N5 pricing factor and up to 2 marks for explaining/developing its business impact.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (3 marks):\n• Identify: Production costs (such as ingredients, staff wages, and energy). (1 mark)\n• Explain: The café must set its menu prices above its unit costs so that every meal sold covers expenses and generates a profit. (1 mark)\n• Development: This protects cash flow and ensures the café can pay bills and survive long term. (1 mark)\n(Also accept Competitors prices, Customer demand, or Quality/brand image.)",
       "paperUrl": "https://www.sqa.org.uk/pastpapers/papers/papers/2024/N5_Business-Management_QP_2024.pdf",
       "markingUrl": "https://www.sqa.org.uk/pastpapers/papers/instructions/2024/mi_N5_Business-Management_mi_2024.pdf"
     },
@@ -6386,17 +6375,17 @@ window.N5_HUB_DATA = {
         "identify"
       ],
       "primaryCommand": "identify",
-      "text": "Identify three extension strategies a business could use to prevent a product entering decline.",
-      "hint": "How can a business refresh or boost sales of a mature product?",
+      "text": "Identify three stages of the product life cycle.",
+      "hint": "Name any three of the five official SQA N5 product life cycle stages (R&D, Introduction, Growth, Maturity, Decline).",
       "acceptedPoints": [
-        "Change or update the packaging / design",
-        "Reduce the selling price or offer price promotions",
-        "Increase advertising or launch a new promotional campaign",
-        "Enter new markets or target a new market segment",
-        "Add new features, flavours or versions of the product"
+        "Research and development (R&D)",
+        "Introduction",
+        "Growth",
+        "Maturity",
+        "Decline"
       ],
-      "markingRule": "Award 1 mark for each distinct valid extension strategy identified, up to 3 marks.",
-      "solution": "• Launch new flavours, colours or updated features (1)\n• Enter a new target market or sell internationally (1)\n• Redesign the packaging or launch a new advertising campaign (1)",
+      "markingRule": "Award 1 mark per valid product life cycle stage identified, up to 3 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 3 marks):\n• Research and development (R&D) (1 mark)\n• Introduction (1 mark)\n• Growth (1 mark)\n(Also accept Maturity or Decline.)",
       "notes": [
         "Authentic SQA 2022 National 5 Business Management past-paper question (2(b))."
       ],
@@ -7134,15 +7123,15 @@ window.N5_HUB_DATA = {
         "compare"
       ],
       "primaryCommand": "compare",
-      "text": "Compare price skimming and market penetration pricing when launching a new product.",
-      "hint": "Contrast the initial price level, the type of market/product each suits, and state what both are.",
+      "text": "Compare setting a high selling price for a luxury product with setting a lower price to match competitors.",
+      "hint": "Contrast profit per unit, customer perception/sales volume, and what both pricing decisions must consider using whereas or both.",
       "acceptedPoints": [
-        "Price skimming sets a high initial price for a unique or innovative product, whereas market penetration sets a low initial price to enter a competitive market",
-        "Price skimming maximises profit margin per unit from early adopters before competitors enter, whereas market penetration builds high sales volume and market share quickly by attracting customers from rivals",
-        "Both price skimming and market penetration are pricing strategies used when launching a new product into the market"
+        "Setting a high price creates a prestigious/high-quality brand image and higher profit per unit, whereas matching competitors prices attracts price-sensitive customers and boosts sales volume",
+        "A high price may restrict sales to higher-income customers, whereas matching competitors prices appeals to a wider mass market",
+        "Both pricing decisions must cover the businesss production costs so that the product makes a profit"
       ],
-      "markingRule": "Award 1 mark for each valid similarity ('both') or difference ('whereas') between price skimming and market penetration, up to 3 marks.",
-      "solution": "• Price skimming charges a high initial price, whereas market penetration charges a low initial price. (1)\n• Price skimming is used for innovative products with little competition to recover R&D costs quickly, whereas market penetration is used in crowded markets to win market share from rivals. (1)\n• Both are pricing strategies used at the launch stage of a new product. (1)",
+      "markingRule": "Award 1 mark per valid explicit comparison using whereas or both, up to 3 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 3 marks):\n• Setting a high price creates a luxury/high-quality brand image and higher profit per unit, whereas setting a lower price to match competitors attracts price-sensitive shoppers and increases sales volume. (1 mark)\n• A high price may limit sales to higher-income target customers, whereas matching rival prices appeals to a broader mass market. (1 mark)\n• Both approaches require the business to ensure the selling price covers its costs of production to earn a profit. (1 mark)",
       "notes": [
         "Authentic SQA 2019 National 5 Business Management past-paper question (2(b))."
       ],
@@ -7357,15 +7346,15 @@ window.N5_HUB_DATA = {
         "compare"
       ],
       "primaryCommand": "compare",
-      "text": "Compare Just-in-Time (JIT) inventory control with holding buffer stock (traditional stock control).",
-      "hint": "Contrast warehouse storage costs, risk of running out if a supplier is late, and tied-up capital.",
+      "text": "Compare the problems caused by overstocking with the problems caused by understocking.",
+      "hint": "Contrast cash flow/storage/spoilage (overstocking) against halted production/lost sales (understocking) using whereas or both.",
       "acceptedPoints": [
-        "Just-in-Time (JIT) orders raw materials only as they are needed for production with zero buffer stock, whereas traditional stock control holds a minimum reserve of buffer stock in a warehouse",
-        "JIT minimises warehousing costs and frees up cash flow, whereas holding buffer stock ties up capital and incurs higher storage and insurance costs",
-        "Holding buffer stock allows production to continue if a supplier delivery is delayed, whereas under JIT any delivery delay brings production to an immediate halt"
+        "Overstocking ties up cash flow in unsold stock and increases storage/insurance costs, whereas understocking causes stockouts that halt production and delay customer orders",
+        "Overstocking increases the risk of perishable stock spoiling or becoming obsolete/out of fashion, whereas understocking leads to missed sales and disappointed customers switching to rivals",
+        "Both overstocking and understocking reduce a businesss profitability and harm overall efficiency"
       ],
-      "markingRule": "Award 1 mark for each valid similarity ('both') or difference ('whereas'), up to 3 marks.",
-      "solution": "• JIT holds little or no inventory and orders materials only when needed, whereas traditional inventory control keeps buffer stock in storage. (1)\n• JIT saves warehouse storage costs and reduces cash tied up in stock, whereas holding buffer stock incurs storage and insurance costs. (1)\n• Holding buffer stock protects against late deliveries or sudden surges in demand, whereas JIT risks halting production if a supplier is late. (1)",
+      "markingRule": "Award 1 mark per valid explicit comparison using whereas or both, up to 3 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 3 marks):\n• Overstocking ties up cash flow and increases warehouse storage and insurance costs, whereas understocking leads to stockouts that stop production and delay orders. (1 mark)\n• Overstocking risks perishable or seasonal items going out of date and being wasted, whereas understocking causes missed sales as customers go to competitors. (1 mark)\n• Both overstocking and understocking negatively impact a businesss profit and operational efficiency. (1 mark)",
       "notes": [
         "Authentic SQA 2022 National 5 Business Management past-paper question (3(d))."
       ],
@@ -7561,16 +7550,16 @@ window.N5_HUB_DATA = {
         "discuss"
       ],
       "primaryCommand": "discuss",
-      "text": "Discuss the advantages and disadvantages of operating a business as a franchise.",
-      "hint": "Include both advantages (established brand name, national advertising, training) and disadvantages (royalty fees, lack of freedom, initial cost).",
+      "text": "Discuss the advantages and disadvantages of operating a business as a partnership.",
+      "hint": "Include both advantages (more capital, shared workload and skills) and disadvantages (shared profits, disagreements, unlimited liability).",
       "acceptedPoints": [
-        "Advantage: The franchisee trades under an already well-known, trusted brand name, which attracts customers immediately and reduces the risk of failure",
-        "Advantage: The franchisor provides training, equipment and national advertising, which saves the franchisee setup time and marketing costs",
-        "Disadvantage: The franchisee must pay an expensive initial licence fee plus ongoing royalties (a percentage of sales/profits) to the franchisor, which reduces profit",
-        "Disadvantage: Strict rules from the franchisor mean the franchisee cannot choose their own products, prices or suppliers"
+        "Advantage: Partners can combine their personal savings to raise more start-up capital than a sole trader",
+        "Advantage: Workload, responsibilities, and specialist skills can be shared between partners, allowing better decisions and holiday cover",
+        "Disadvantage: Profits must be shared between all partners, so each owner keeps a smaller share than a sole trader",
+        "Disadvantage: Partners have unlimited liability (personal assets are at risk for business debts) and disagreements can slow down decision-making"
       ],
-      "markingRule": "Award 1 mark for each valid advantage or disadvantage discussed (must include at least 1 advantage and 1 disadvantage for full 4 marks).",
-      "solution": "• Advantage: The franchisee uses an established, well-known brand name, which guarantees an immediate customer base and lowers the risk of failure. (1)\n• Advantage: The franchisor provides national advertising and training, reducing the franchisee's marketing costs. (1)\n• Disadvantage: A percentage of revenue or profit must be paid in ongoing royalties to the franchisor every year. (1)\n• Disadvantage: The franchisee has little independence and must sell only the products and prices dictated by the franchisor. (1)",
+      "markingRule": "Award 1 mark per developed point (must include at least 1 advantage and 1 disadvantage for full marks), up to 4 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 4 marks):\n• Advantage: Partners can pool their savings together, making it easier to raise larger start-up capital than a sole trader. (1 mark)\n• Advantage: Workload and specialist skills are shared between partners, improving decision-making and allowing cover for illness or holidays. (1 mark)\n• Disadvantage: Profits must be divided among the partners rather than kept by one owner. (1 mark)\n• Disadvantage: General partners still carry unlimited liability, meaning their personal assets (such as their house or car) are at risk if the business fails, and disagreements can delay decisions. (1 mark)",
       "notes": [
         "Authentic SQA 2019 National 5 Business Management past-paper question (1(e))."
       ],
@@ -7619,15 +7608,15 @@ window.N5_HUB_DATA = {
         "justify"
       ],
       "primaryCommand": "justify",
-      "text": "Justify the use of promotional pricing (short-term price cuts) by a supermarket.",
-      "hint": "Why would a supermarket temporarily slash prices on selected items?",
+      "text": "Justify why a small bakery must consider production costs and competitors prices when setting the selling price of its cakes.",
+      "hint": "Give clear reasons why checking both costs and rival prices protects profit and keeps customers coming back.",
       "acceptedPoints": [
-        "Temporary low prices attract customers into the store away from rival supermarkets, which boosts customer footfall and market share",
-        "Once inside the store, customers usually buy other full-price items alongside the promotional product, increasing overall sales revenue",
-        "It helps clear excess or slow-moving inventory quickly before perishable goods pass their sell-by date"
+        "Considering production costs (ingredients, wages, energy) ensures the selling price is high enough to cover expenses and make a profit on every cake sold",
+        "Checking competitors prices stops the bakery from charging far more than nearby cafes, preventing customers from switching to cheaper rivals",
+        "Setting a realistic, competitive price that reflects product quality helps build repeat custom and maintain steady sales revenue"
       ],
-      "markingRule": "Award 1 mark for each developed justification for using promotional pricing, up to 3 marks.",
-      "solution": "• Slashing prices for a limited period entices customers away from competitors, increasing store footfall. (1)\n• Shoppers attracted by the deal will often purchase other full-margin groceries at the same time, boosting total revenue. (1)\n• It clears slow-moving or seasonal stock quickly, freeing up shelf space and reducing waste. (1)",
+      "markingRule": "Award 1 mark per justified business reason (with clear impact), up to 3 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 3 marks):\n• Checking production costs (ingredients, wages, electricity) ensures the selling price covers all expenses so the bakery makes a profit rather than a loss. (1 mark)\n• Checking competitors prices prevents the bakery from pricing itself out of the local market and losing customers to nearby rivals. (1 mark)\n• Balancing costs and rival prices lets the bakery offer fair value for money, encouraging repeat custom and steady sales revenue. (1 mark)",
       "notes": [
         "Authentic SQA 2023 National 5 Business Management past-paper question (2(e))."
       ],
@@ -7704,16 +7693,16 @@ window.N5_HUB_DATA = {
         "discuss"
       ],
       "primaryCommand": "discuss",
-      "text": "Discuss the advantages and disadvantages of using a Just-in-Time (JIT) stock control system.",
-      "hint": "Include both advantages (saved warehouse costs, improved cash flow, less waste) and disadvantages (late delivery halts production, no bulk discounts).",
+      "text": "Discuss the importance of choosing a reliable supplier for a small manufacturing business.",
+      "hint": "Consider quality of raw materials, on-time deliveries, price/trade credit, and risks of choosing solely on cheapest price.",
       "acceptedPoints": [
-        "Advantage: Almost no warehouse storage space is needed, which reduces rent, insurance and security costs",
-        "Advantage: Cash is not tied up in idle inventory, which improves working capital and reduces the risk of stock becoming obsolete or perishing",
-        "Disadvantage: If a supplier delivery is late, there is no buffer stock so production stops immediately and customer orders are delayed",
-        "Disadvantage: Frequent small deliveries mean higher transport costs and the loss of bulk-buying discounts"
+        "A reliable supplier delivers raw materials on time, preventing stockouts so production continues smoothly and customer deadlines are met",
+        "Consistent high-quality raw materials reduce defective finished products, lowering scrap/waste and customer returns",
+        "A good supplier may offer trade credit (e.g. 30 days to pay) or bulk discounts, which improves cash flow and lowers unit costs",
+        "However, reliable high-quality suppliers may charge higher prices than budget alternatives, which can increase cost of sales if not managed carefully"
       ],
-      "markingRule": "Award 1 mark for each valid advantage or disadvantage discussed, up to 4 marks.",
-      "solution": "• Advantage: Capital is not tied up in stockpiles, improving the business's cash flow. (1)\n• Advantage: Warehouse storage, insurance and stock deterioration costs are minimised. (1)\n• Disadvantage: Any delay from a supplier stops production immediately because there is no buffer stock. (1)\n• Disadvantage: Ordering in small frequent quantities loses bulk-buying discounts and increases delivery charges. (1)",
+      "markingRule": "Award 1 mark per developed point (balanced discussion for full marks), up to 4 marks.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (up to 4 marks):\n• A reliable supplier delivers raw materials on time, avoiding stockouts so production runs smoothly and customer orders are met. (1 mark)\n• Supplying consistently high-quality materials reduces faults, cutting waste and protecting the businesss reputation. (1 mark)\n• Established suppliers may offer trade credit (paying 30 days later) or bulk discounts, improving cash flow and reducing unit costs. (1 mark)\n• However, top-reliability suppliers often charge higher prices than cheaper rivals, which can squeeze profit margins if the business cannot pass costs on to customers. (1 mark)",
       "notes": [
         "Authentic SQA 2022 National 5 Business Management past-paper question (3(e))."
       ],
@@ -8050,15 +8039,15 @@ window.N5_HUB_DATA = {
         "justify"
       ],
       "primaryCommand": "identify + justify",
-      "text": "Identify one suitable pricing strategy for a tech company launching a world-first virtual reality headset with no direct competitors, and justify your choice. (3 marks)",
-      "hint": "Think: unique innovative product with no rivals -> Price Skimming!",
+      "text": "Identify one factor a luxury chocolatier should consider when setting the selling price of its gift boxes, and justify why it is important. (3 marks)",
+      "hint": "Think about quality/brand image, production costs, customer demand, or competitors prices.",
       "acceptedPoints": [
-        "Identify: Price skimming",
-        "Justify 1: Early adopters and tech enthusiasts are willing to pay a high initial price for a unique product with no rivals",
-        "Justify 2: The high profit margin per unit helps the company quickly recover its expensive Research and Development (R&D) costs"
+        "Identify: Quality and brand image (or production costs / competitors prices / customer demand)",
+        "Justify: High-quality handmade chocolates with a prestigious brand image allow the business to charge a higher price because customers associate a higher price with luxury quality",
+        "Justify: Charging a price that reflects high-grade cocoa ingredients ensures all production costs are covered and maximises profit per gift box sold"
       ],
-      "markingRule": "Award 1 mark for identifying Price Skimming, and up to 2 marks for valid justifications.",
-      "solution": "• Identify: Price skimming. (1)\n• Justify 1: Because there are no direct competitors, keen early adopters will pay a high price to own the latest technology first. (1)\n• Justify 2: High initial margins enable the business to recoup its high research and development costs quickly before rivals enter the market. (1)",
+      "markingRule": "Award 1 mark for identifying a valid N5 pricing factor and up to 2 marks for justifying its importance.",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (3 marks):\n• Identify: Quality and brand image. (1 mark)\n• Justify: Customers buying luxury gift boxes expect premium ingredients and associate a higher price with superior quality, making them willing to pay more. (1 mark)\n• Justify: This increases profit per unit sold and strengthens the chocolatiers exclusive brand reputation. (1 mark)",
       "notes": [
         "Authentic SQA 2019 National 5 Business Management past-paper question (2(d))."
       ],
@@ -8225,14 +8214,14 @@ window.N5_HUB_DATA = {
       ],
       "primaryCommand": "identify + describe",
       "text": "Identify two methods a hotel could use to check and maintain service quality, and describe how each method works. (4 marks)",
-      "hint": "Think: Mystery shopper, Customer feedback questionnaires / online reviews, Staff training, Benchmarking.",
+      "hint": "Name two official SQA N5 quality methods (Quality Control, Quality Assurance, or Quality Inputs) and describe how each works in a hotel.",
       "acceptedPoints": [
-        "Identify 1: Mystery shopper — Describe 1: An anonymous inspector poses as a normal hotel guest to experience and rate check-in, room cleanliness and dining service",
-        "Identify 2: Customer satisfaction survey — Describe 2: Guests are emailed a questionnaire after checkout asking them to score their stay and suggest improvements",
-        "Identify 3: Benchmarking — Describe 3: The hotel compares its service standards directly against the best-performing 5-star hotel in the industry"
+        "Identify 1: Quality assurance — Describe 1: Staff check cleanliness, food standards, and customer service at every stage (e.g. room checklists before guests arrive) to prevent problems before they happen",
+        "Identify 2: Quality inputs — Describe 2: The hotel uses high-grade ingredients, well-maintained facilities, and trained staff so every guest receives a consistently high standard of service",
+        "Identify 3: Quality control — Describe 3: A manager inspects finished rooms or meals before they reach guests to spot and fix any faults"
       ],
       "markingRule": "Award 1 mark for each quality method identified (up to 2) and 1 mark for each accurate description (up to 2).",
-      "solution": "• Identify 1: Mystery guest / mystery shopper. (1)\n• Describe 1: An undercover evaluator stays at the hotel pretending to be a customer and writes a report on staff service and cleanliness. (1)\n• Identify 2: Customer feedback questionnaire. (1)\n• Describe 2: Guests complete an online survey after their stay to rate their experience and highlight any issues. (1)",
+      "solution": "Qualifications Scotland (SQA) N5 Model Answer (4 marks):\n• Identify 1: Quality assurance (1 mark) — Describe 1: Hotel staff follow checklists and inspect rooms and food preparation at every stage to prevent faults before guests arrive. (1 mark)\n• Identify 2: Quality inputs (1 mark) — Describe 2: The hotel trains reception and kitchen staff thoroughly and sources high-quality ingredients/linens to maintain consistent standards. (1 mark)\n(Also accept Quality control: inspecting finished rooms/dishes before guests use them.)",
       "notes": [
         "Authentic SQA 2025 National 5 Business Management past-paper question (3(f))."
       ],

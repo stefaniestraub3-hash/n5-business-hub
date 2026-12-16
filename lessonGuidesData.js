@@ -55,7 +55,7 @@ window.SQA_LESSON_GUIDES = {
       ]
     },
     mistakes: [
-      "Thinking a 'Public Limited Company (Plc)' is in the Public sector — Plcs are in the PRIVATE sector!",
+      "Thinking a 'Private Limited Company (Ltd)' is in the Public sector or that charities are in the Public sector — Ltds are Private sector, and Charities/Social Enterprises are Third sector!",
       "Saying charities 'don't make any money' — charities generate revenue/surpluses but reinvest them into their cause rather than paying private owners."
     ],
     model: "Q: Compare a Private sector organisation with a Public sector organisation. (2 marks)\n• A private sector business is owned by private individuals or shareholders, whereas a public sector organisation is owned by the government. (1)\n• A private sector business aims to make a profit, whereas a public sector organisation aims to provide essential services within budget. (1)",
@@ -88,9 +88,9 @@ window.SQA_LESSON_GUIDES = {
 
   "Business organisations, entrepreneurs & business plans": {
     specOutcomes: [
-      "Describe and compare Sole Traders, Partnerships, Private Limited Companies (Ltd), Franchises, Charities, and Social Enterprises.",
+      "Describe and compare Sole Traders, Partnerships, Private Limited Companies (Ltd), Public Sector Organisations, Charities, and Social Enterprises.",
       "Explain the difference between Unlimited Liability and Limited Liability.",
-      "Describe the skills/qualities of an entrepreneur and explain the purpose and sections of a Business Plan."
+      "Describe the skills/qualities of an entrepreneur and explain the purpose and sections of a simple Business Plan."
     ],
     deepNotes: [
       "Unlimited vs Limited Liability: Sole traders and general partners have UNLIMITED liability (personal assets like house/car at risk). Ltd shareholders have LIMITED liability (can only lose the capital invested in shares).",
@@ -103,7 +103,7 @@ window.SQA_LESSON_GUIDES = {
         ["Sole Trader", "Unlimited", "Easy/cheap to set up; keeps all profit & full control", "Hard to raise finance; long hours; personal assets at risk"],
         ["Partnership (2–20)", "Unlimited", "Shared workload, wider skills & more start-up capital", "Profits shared; disagreements; still unlimited liability"],
         ["Private Limited Co (Ltd)", "Limited", "Limited liability; easier to raise capital via private shares", "Must publish accounts at Companies House; higher setup cost"],
-        ["Franchise", "Depends on franchisee", "Established brand, national advertising & franchisor training", "Upfront fee + ongoing royalties; strict rules on products/prices"]
+        ["Social Enterprise", "Usually Limited", "Trades commercially and reinvests surplus into social cause", "Must balance commercial profit with social objectives"]
       ]
     }
   },
@@ -189,32 +189,32 @@ window.SQA_LESSON_GUIDES = {
 
   "Product & product life cycle": {
     specOutcomes: [
-      "Identify and describe the 4 stages of the Product Life Cycle: Introduction, Growth, Maturity, and Decline.",
-      "Describe Extension Strategies used to prevent Decline (new flavours/features, updated packaging, rebranding, targeting new markets, new promotional offers).",
-      "Explain the importance of Branding and Packaging (differentiation, brand loyalty, charging premium prices)."
+      "Identify and describe the 5 SQA N5 stages of the Product Life Cycle: Research & Development (R&D), Introduction, Growth, Maturity, and Decline.",
+      "Describe the role of Product Development and Testing before launching a new product.",
+      "Explain the importance of Branding and Packaging (differentiation, brand loyalty, charging higher prices)."
     ],
     deepNotes: [
-      "Sales & Cash Flow across the PLC: Introduction has high R&D/launch costs and low sales; Growth sees rapidly rising sales; Maturity has peak sales and intense competition (best time to launch an extension strategy!); Decline sees falling sales."
+      "Sales & Cash Flow across the PLC: R&D has high design/testing costs and £0 sales; Introduction has launch/advertising costs and low sales; Growth sees rapidly rising sales; Maturity has peak sales and intense competition; Decline sees falling sales as the product becomes outdated."
     ]
   },
 
   "Price": {
     specOutcomes: [
-      "Describe and justify SQA N5 pricing strategies: High/Skimming, Low/Penetration, Competitive, Promotional, Cost-Plus, and Psychological pricing.",
-      "Select the most suitable pricing strategy for a given business scenario and explain its impact on sales and profit."
+      "Identify and explain the key SQA N5 factors a business must consider when setting a selling price: Production Costs, Competitors' Prices, Customer Demand, Quality/Brand Image, and Stage of the Product Life Cycle.",
+      "Explain how setting a price too high or too low affects sales revenue, customer perception, and profit."
     ],
     deepNotes: [
-      "Skimming vs Penetration: Skimming = high launch price for innovative/unique tech to maximise profit from early adopters. Penetration = low launch price to attract customers away from rivals and gain market share quickly."
+      "SQA N5 Price Rule: A business must cover its unit costs to earn a profit, while checking competitors' prices and customer demand so it stays competitive without damaging its brand image."
     ],
     comparisonTable: {
-      title: "N5 Pricing Strategies at a Glance",
-      headers: ["Strategy", "How It Works", "When Best Used"],
+      title: "N5 Factors to Consider When Setting Price",
+      headers: ["Factor", "Why It Matters", "Impact on Price Decision"],
       rows: [
-        ["Price Skimming", "High initial price, lowered later", "Unique, innovative products with little initial competition"],
-        ["Penetration Pricing", "Low initial price to enter market", "Entering a crowded competitive market to win market share"],
-        ["Competitive Pricing", "Matching rival prices closely", "Markets with many similar products (e.g. supermarkets)"],
-        ["Promotional Pricing", "Temporary price cuts / BOGOF", "Clearing seasonal stock or boosting short-term sales"],
-        ["Cost-Plus Pricing", "Unit cost + fixed % profit mark-up", "Guarantees costs are covered on every unit sold"]
+        ["Cost of Production", "Must cover raw materials, wages & overheads", "Sets the minimum price needed to make a profit rather than a loss"],
+        ["Competitors' Prices", "Customers compare rival businesses", "Charging far more than rivals can cause lost sales unless quality is clearly higher"],
+        ["Customer Demand", "How strongly shoppers want the product", "High demand allows a higher price; weak demand may require lower prices"],
+        ["Quality & Brand Image", "Price signals perceived quality", "Well-known luxury brands can justify higher selling prices"],
+        ["Product Life Cycle Stage", "Sales change across R&D to Decline", "Higher prices may work during Growth/Maturity; lower prices clear stock in Decline"]
       ]
     }
   },
@@ -232,7 +232,7 @@ window.SQA_LESSON_GUIDES = {
   "Promotion & ethical marketing": {
     specOutcomes: [
       "Describe Advertising methods (TV, radio, social media, billboards, print) and Sales Promotions (coupons, BOGOF, loyalty cards, free samples, competitions).",
-      "Explain the benefits of Sponsorship and Public Relations (PR) for brand image.",
+      "Explain the benefits of Sponsorship and positive publicity for brand image.",
       "Explain ethical marketing (honest advertising, Advertising Standards Authority rules, avoiding misleading claims)."
     ],
     deepNotes: [
@@ -265,12 +265,12 @@ window.SQA_LESSON_GUIDES = {
 
   "Inventory management": {
     specOutcomes: [
-      "Explain the problems of Overstocking (high storage/insurance costs, tied-up cash flow, deterioration/obsolescence) and Understocking (halted production, missed orders, lost customers).",
+      "Explain the problems of Overstocking (high storage/insurance costs, tied-up cash flow, deterioration/obsolescence, theft) and Understocking (halted production, missed orders, lost customers, damaged reputation).",
       "Describe key inventory diagram levels: Maximum Stock, Minimum (Buffer) Stock, Re-order Level, Re-order Quantity, and Lead Time.",
-      "Explain Just-in-Time (JIT) stock control and its advantages and risks."
+      "Explain how accurate stock records, EPOS, and reliable suppliers help a business maintain the right level of inventory."
     ],
     deepNotes: [
-      "JIT (Just-in-Time) orders materials right before they are needed — slashing warehousing costs and waste, but carrying ZERO buffer stock means any late supplier delivery stops production immediately."
+      "Balance is key: holding buffer stock protects against unexpected demand or late deliveries, while monitoring re-order levels stops the business overstocking and tying up cash."
     ]
   },
 
@@ -297,7 +297,7 @@ window.SQA_LESSON_GUIDES = {
   "Quality": {
     specOutcomes: [
       "Explain why maintaining high quality is vital (reputation, fewer returns/refunds, customer loyalty, competitive advantage).",
-      "Describe SQA N5 methods of ensuring quality: Quality Control, Quality Assurance, Quality Inputs (good raw materials & trained staff), Mystery Shoppers, and Quality Standards/Symbols (e.g. BSI Kitemark, ISO)."
+      "Describe SQA N5 methods of ensuring quality: Quality Control (end inspection), Quality Assurance (checks at every stage), and Quality Inputs (high-quality raw materials, reliable equipment, and trained staff)."
     ],
     deepNotes: [
       "Quality Control vs Quality Assurance: Quality Control checks finished items at the END (wasteful if defects found late). Quality Assurance checks quality at EVERY stage of production to prevent defects happening."
@@ -395,7 +395,7 @@ window.SQA_LESSON_GUIDES = {
   // =========================================================================
   "Sources of finance": {
     specOutcomes: [
-      "Identify and describe Internal sources (Owner's savings, Retained profits, Sale of assets) and External sources (Bank loan, Overdraft, Mortgage, Trade credit, Grant, Hire purchase, Leasing, Venture capital / Crowdfunding).",
+      "Identify and describe Internal sources (Owner's savings, Retained profits, Sale of assets) and External sources (Bank loan, Overdraft, Mortgage, Trade credit, Grant, Hire purchase, Leasing, Private share issue for Ltd, Fundraising/donations for charities).",
       "Justify the most appropriate source of finance for short-term, medium-term, or long-term business needs."
     ],
     deepNotes: [
